@@ -12,6 +12,9 @@ $nsiPath = Join-Path $root "installer\ActiveBrowser.nsi"
 $setupPath = Join-Path $distDir "ActiveBrowserSetup-$Version.exe"
 
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+if (Test-Path $setupPath) {
+    Remove-Item -LiteralPath $setupPath -Force
+}
 
 function Invoke-Checked {
     param(
@@ -57,6 +60,8 @@ if (-not $makeNsis) {
 
 Invoke-Checked $makeNsis `
     @(
+        "/INPUTCHARSET",
+        "UTF8",
         "/DVERSION=$Version",
         "/DPUBLISH_DIR=$publishDir",
         "/DOUTPUT_FILE=$setupPath",
