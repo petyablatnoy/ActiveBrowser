@@ -6,9 +6,10 @@ namespace BrowserRouter.App.Runtime;
 
 public sealed class SingleInstanceManager : IDisposable
 {
-    public const string PipeName = "BrowserRouter.SingleInstance";
+    public const string PipeName = "ActiveBrowser.SingleInstance";
+    public static readonly string[] InstallPipeNames = [PipeName, "BrowserRouter.SingleInstance"];
 
-    private const string MutexName = @"Local\BrowserRouter.SingleInstance";
+    private const string MutexName = @"Local\ActiveBrowser.SingleInstance";
     private readonly Mutex _mutex = new(false, MutexName);
     private bool _ownsMutex;
 
@@ -18,12 +19,17 @@ public sealed class SingleInstanceManager : IDisposable
         return _ownsMutex;
     }
 
-    public async Task SendAsync(SingleInstanceMessage message)
+    public Task SendAsync(SingleInstanceMessage message)
+    {
+        return SendAsync(PipeName, message, 1000);
+    }
+
+    public static async Task SendAsync(string pipeName, SingleInstanceMessage message, int timeoutMs)
     {
         try
         {
-            await using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(1000);
+            await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(timeoutMs);
             await using var writer = new StreamWriter(pipe) { AutoFlush = true };
             await writer.WriteLineAsync(JsonSerializer.Serialize(message));
         }

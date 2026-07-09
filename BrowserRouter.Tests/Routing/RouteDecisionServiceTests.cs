@@ -32,9 +32,15 @@ public sealed class RouteDecisionServiceTests
             "Edge",
             "msedge",
             100,
+            null,
             200,
             "Edge",
+            "Chrome_WidgetWin_1",
             edgePath,
+            null,
+            null,
+            null,
+            null,
             DateTimeOffset.Now);
 
         var decision = _service.Decide(config, state, browsers);
@@ -44,7 +50,7 @@ public sealed class RouteDecisionServiceTests
     }
 
     [TestMethod]
-    public void Decide_UsesFallback_WhenLastBrowserIsAdsPower()
+    public void Decide_RoutesAdsPower_WhenUserDataDirectoryIsKnown()
     {
         var config = new RouterConfig { FallbackBrowser = BrowserId.Chrome };
         var browsers = AvailableBrowsers();
@@ -53,8 +59,43 @@ public sealed class RouteDecisionServiceTests
             "AdsPower",
             "SunBrowser",
             100,
+            null,
             200,
             "AdsPower profile",
+            "Chrome_WidgetWin_1",
+            ExistingExecutablePath(),
+            "--user-data-dir=C:\\.ADSPOWER_GLOBAL\\cache\\k1coulqg_hqtgsr",
+            null,
+            "C:\\.ADSPOWER_GLOBAL\\cache\\k1coulqg_hqtgsr",
+            "k1coulqg",
+            DateTimeOffset.Now);
+
+        var decision = _service.Decide(config, state, browsers);
+
+        Assert.AreEqual(BrowserId.AdsPower, decision.BrowserId);
+        Assert.IsFalse(decision.UsedFallback);
+        Assert.AreEqual("adspower-user-data-dir", decision.Reason);
+        Assert.AreEqual("--user-data-dir=C:\\.ADSPOWER_GLOBAL\\cache\\k1coulqg_hqtgsr", decision.ExtraArguments.Single());
+    }
+
+    [TestMethod]
+    public void Decide_UsesFallback_WhenAdsPowerUserDataDirectoryIsMissing()
+    {
+        var config = new RouterConfig { FallbackBrowser = BrowserId.Chrome };
+        var browsers = AvailableBrowsers();
+        var state = new ForegroundBrowserState(
+            BrowserId.AdsPower,
+            "AdsPower",
+            "SunBrowser",
+            100,
+            null,
+            200,
+            "AdsPower profile",
+            "Chrome_WidgetWin_1",
+            ExistingExecutablePath(),
+            null,
+            null,
+            null,
             null,
             DateTimeOffset.Now);
 
@@ -62,7 +103,7 @@ public sealed class RouteDecisionServiceTests
 
         Assert.AreEqual(BrowserId.Chrome, decision.BrowserId);
         Assert.IsTrue(decision.UsedFallback);
-        Assert.AreEqual("adspower-diagnostic-only", decision.Reason);
+        Assert.AreEqual("adspower-missing-user-data-dir", decision.Reason);
     }
 
     [TestMethod]

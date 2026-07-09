@@ -12,7 +12,7 @@ public sealed class FileLogger
     public FileLogger()
     {
         Directory.CreateDirectory(AppPaths.LogDirectory);
-        _path = Path.Combine(AppPaths.LogDirectory, "browser-router.log");
+        _path = Path.Combine(AppPaths.LogDirectory, "active-browser.log");
     }
 
     public void Info(string message) => Write("INFO", message);

@@ -5,7 +5,8 @@ namespace BrowserRouter.App.Services;
 public sealed class AutostartService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "BrowserRouter";
+    private const string ValueName = "ActiveBrowser";
+    private const string LegacyValueName = "BrowserRouter";
 
     public bool IsEnabled()
     {
@@ -19,6 +20,7 @@ public sealed class AutostartService
         if (enabled)
         {
             key.SetValue(ValueName, $"\"{executablePath}\"");
+            key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         }
         else
         {

@@ -1,6 +1,7 @@
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Config;
 using Microsoft.Win32;
+using System.Diagnostics;
 
 namespace BrowserRouter.App.Services;
 
@@ -29,7 +30,40 @@ public sealed class BrowserDiscovery
             return appPath;
         }
 
+        var runningPath = ReadRunningProcessPath(browser.ProcessName);
+        if (runningPath is not null)
+        {
+            return runningPath;
+        }
+
         return CommonPaths(browser.Id).FirstOrDefault(File.Exists);
+    }
+
+    private static string? ReadRunningProcessPath(string processName)
+    {
+        try
+        {
+            return Process.GetProcessesByName(BrowserCatalog.NormalizeProcessName(processName))
+                .Select(process =>
+                {
+                    using (process)
+                    {
+                        try
+                        {
+                            return process.MainModule?.FileName;
+                        }
+                        catch
+                        {
+                            return null;
+                        }
+                    }
+                })
+                .FirstOrDefault(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string? ReadAppPath(string exeName)

@@ -13,6 +13,24 @@ public sealed class RouteDecisionService
         if (lastBrowser is not null)
         {
             var lastDefinition = BrowserCatalog.FindById(availableBrowsers, lastBrowser.BrowserId);
+            if (lastBrowser.BrowserId == BrowserId.AdsPower)
+            {
+                var executable = FirstExistingPath(lastBrowser.ExecutablePath, lastDefinition?.ExecutablePath);
+                if (executable is not null && !string.IsNullOrWhiteSpace(lastBrowser.UserDataDirectory))
+                {
+                    return new RouteDecision(
+                        BrowserId.AdsPower,
+                        "AdsPower",
+                        executable,
+                        [$"--user-data-dir={lastBrowser.UserDataDirectory}"],
+                        lastBrowser.WindowHandle,
+                        UsedFallback: false,
+                        "adspower-user-data-dir");
+                }
+
+                return Fallback(config, availableBrowsers, "adspower-missing-user-data-dir");
+            }
+
             if (lastDefinition is { SupportsDirectLaunch: true })
             {
                 var executable = FirstExistingPath(lastBrowser.ExecutablePath, lastDefinition.ExecutablePath);
@@ -22,14 +40,11 @@ public sealed class RouteDecisionService
                         lastDefinition.Id,
                         lastDefinition.DisplayName,
                         executable,
+                        [],
+                        lastBrowser.WindowHandle,
                         UsedFallback: false,
                         "last-browser");
                 }
-            }
-
-            if (lastBrowser.BrowserId == BrowserId.AdsPower)
-            {
-                return Fallback(config, availableBrowsers, "adspower-diagnostic-only");
             }
         }
 
@@ -49,13 +64,15 @@ public sealed class RouteDecisionService
 
         if (fallback is null)
         {
-            return new RouteDecision(config.FallbackBrowser, config.FallbackBrowser.ToString(), null, true, reason);
+            return new RouteDecision(config.FallbackBrowser, config.FallbackBrowser.ToString(), null, [], null, true, reason);
         }
 
         return new RouteDecision(
             fallback.Id,
             fallback.DisplayName,
             FirstExistingPath(fallback.ExecutablePath),
+            [],
+            null,
             UsedFallback: true,
             reason);
     }

@@ -17,6 +17,11 @@ public sealed class UrlLauncher
             FileName = decision.ExecutablePath,
             UseShellExecute = false
         };
+        foreach (var argument in decision.ExtraArguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
         startInfo.ArgumentList.Add(url);
         Process.Start(startInfo);
     }

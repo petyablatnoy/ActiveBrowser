@@ -13,10 +13,15 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly ConfigRepository _configRepository;
     private readonly FileLogger _logger = new();
     private readonly BrowserDiscovery _browserDiscovery = new();
+    private readonly Win32WindowService _windows = new();
+    private readonly ProcessInspectionService _processes = new();
     private readonly RouteDecisionService _routeDecisionService = new();
     private readonly UrlLauncher _urlLauncher = new();
+    private readonly WindowActivator _windowActivator;
     private readonly AutostartService _autostartService = new();
     private readonly DefaultBrowserRegistrar _defaultBrowserRegistrar = new();
+    private readonly DefaultAppsStatusService _defaultApps = new();
+    private readonly ForegroundStateRepository _stateRepository = new(AppPaths.StatePath);
     private readonly SingleInstancePipeServer _pipeServer = new();
     private readonly NotifyIcon _notifyIcon;
     private RouterConfig _config;
@@ -28,14 +33,15 @@ public sealed class TrayApplicationContext : ApplicationContext
     {
         _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _configRepository = new ConfigRepository(AppPaths.ConfigPath);
+        _windowActivator = new WindowActivator(_windows, new BrowserWindowDetector(_windows, _processes));
         _config = _configRepository.LoadOrCreate();
         _availableBrowsers = _browserDiscovery.Discover(_config);
         _tracker = CreateTracker();
 
         _notifyIcon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
-            Text = "BrowserRouter",
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+            Text = "ActiveBrowser",
             Visible = _config.ShowTrayIcon,
             ContextMenuStrip = BuildMenu()
         };
@@ -64,12 +70,13 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private ForegroundWindowTracker CreateTracker()
     {
-        var tracker = new ForegroundWindowTracker(_availableBrowsers, _logger);
+        var tracker = new ForegroundWindowTracker(_availableBrowsers, _logger, _windows, _processes);
         tracker.BrowserActivated += (_, state) =>
         {
             _uiContext.Post(_ =>
             {
                 _lastBrowser = state;
+                _stateRepository.Save(state);
                 RefreshMenu();
             }, null);
         };
@@ -169,21 +176,25 @@ public sealed class TrayApplicationContext : ApplicationContext
             case SingleInstanceMessage.DiagnosticsCommand:
                 ShowDiagnostics();
                 break;
+            case SingleInstanceMessage.QuitCommand:
+                ExitApplication();
+                break;
             default:
                 ShowStatus();
                 break;
         }
     }
 
-    private void RouteUrl(string url)
+    private async void RouteUrl(string url)
     {
         RefreshAvailableBrowsers();
         var decision = _routeDecisionService.Decide(_config, _lastBrowser, _availableBrowsers);
-        _logger.Info($"route url=\"{url}\" browser={decision.DisplayName} fallback={decision.UsedFallback} reason={decision.Reason}");
+        _logger.Info($"route url=\"{url}\" browser={decision.DisplayName} fallback={decision.UsedFallback} reason={decision.Reason} args=\"{string.Join(" ", decision.ExtraArguments)}\"");
 
         try
         {
             _urlLauncher.Launch(decision, url);
+            await _windowActivator.ActivateAfterLaunchAsync(decision.TargetWindowHandle, decision.BrowserId, _availableBrowsers);
         }
         catch (Exception exception)
         {
@@ -191,7 +202,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             if (_config.Notifications != NotificationMode.Never)
             {
                 _notifyIcon.Visible = true;
-                _notifyIcon.ShowBalloonTip(5000, "BrowserRouter", exception.Message, ToolTipIcon.Error);
+                _notifyIcon.ShowBalloonTip(5000, "ActiveBrowser", exception.Message, ToolTipIcon.Error);
             }
         }
     }
@@ -206,19 +217,26 @@ public sealed class TrayApplicationContext : ApplicationContext
         catch (Exception exception)
         {
             _logger.Error("failed to register default browser", exception);
-            _notifyIcon.ShowBalloonTip(5000, "BrowserRouter", exception.Message, ToolTipIcon.Error);
+            _notifyIcon.ShowBalloonTip(5000, "ActiveBrowser", exception.Message, ToolTipIcon.Error);
         }
     }
 
     private void ShowStatus()
     {
-        using var form = new StatusForm(_lastBrowser, _config, _availableBrowsers);
+        using var form = new StatusForm(_lastBrowser, _config, _availableBrowsers, _defaultApps.Read());
         form.ShowDialog();
     }
 
     private void ShowDiagnostics()
     {
-        using var form = new DiagnosticsForm(_lastBrowser, _availableBrowsers);
+        var detectedWindows = new BrowserWindowDetector(_windows, _processes).Detect(_availableBrowsers);
+        using var form = new DiagnosticsForm(
+            _lastBrowser,
+            _availableBrowsers,
+            _defaultApps.Read(),
+            detectedWindows,
+            _config,
+            isSingleInstance: true);
         form.ShowDialog();
     }
 

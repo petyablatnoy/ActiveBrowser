@@ -5,8 +5,8 @@ namespace BrowserRouter.App.Services;
 
 public sealed class DefaultBrowserRegistrar
 {
-    private const string AppKey = @"Software\Clients\StartMenuInternet\BrowserRouter";
-    private const string ProgId = "BrowserRouterURL";
+    private const string AppKey = @"Software\Clients\StartMenuInternet\ActiveBrowser";
+    private const string ProgId = DefaultAppsStatusService.ProgId;
 
     public void RegisterCurrentUser(string executablePath)
     {
@@ -14,13 +14,13 @@ public sealed class DefaultBrowserRegistrar
 
         using (var app = Registry.CurrentUser.CreateSubKey(AppKey))
         {
-            app.SetValue(null, "BrowserRouter");
-            app.SetValue("LocalizedString", "BrowserRouter");
+            app.SetValue(null, "ActiveBrowser");
+            app.SetValue("LocalizedString", "ActiveBrowser");
         }
 
         using (var capabilities = Registry.CurrentUser.CreateSubKey($@"{AppKey}\Capabilities"))
         {
-            capabilities.SetValue("ApplicationName", "BrowserRouter");
+            capabilities.SetValue("ApplicationName", "ActiveBrowser");
             capabilities.SetValue("ApplicationDescription", "Routes links to the last active browser.");
         }
 
@@ -37,7 +37,7 @@ public sealed class DefaultBrowserRegistrar
 
         using (var progId = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ProgId}"))
         {
-            progId.SetValue(null, "BrowserRouter URL");
+            progId.SetValue(null, "ActiveBrowser URL");
             progId.SetValue("URL Protocol", "");
         }
 
@@ -52,7 +52,7 @@ public sealed class DefaultBrowserRegistrar
         }
 
         using var registeredApps = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications");
-        registeredApps.SetValue("BrowserRouter", $@"{AppKey}\Capabilities");
+        registeredApps.SetValue(DefaultAppsStatusService.RegisteredApplicationName, $@"{AppKey}\Capabilities");
     }
 
     public void OpenDefaultAppsSettings()

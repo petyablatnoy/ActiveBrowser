@@ -1,3 +1,4 @@
+using BrowserRouter.App.Services;
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Config;
 using BrowserRouter.Core.Routing;
@@ -9,9 +10,10 @@ public sealed class StatusForm : Form
     public StatusForm(
         ForegroundBrowserState? lastBrowser,
         RouterConfig config,
-        IReadOnlyList<BrowserDefinition> availableBrowsers)
+        IReadOnlyList<BrowserDefinition> availableBrowsers,
+        DefaultAppsStatus defaultAppsStatus)
     {
-        Text = "BrowserRouter Status";
+        Text = "ActiveBrowser Status";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -26,7 +28,7 @@ public sealed class StatusForm : Form
             ReadOnly = true,
             BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
-            Text = BuildStatus(lastBrowser, config, availableBrowsers)
+            Text = BuildStatus(lastBrowser, config, availableBrowsers, defaultAppsStatus)
         };
 
         var close = new Button
@@ -44,13 +46,17 @@ public sealed class StatusForm : Form
     private static string BuildStatus(
         ForegroundBrowserState? lastBrowser,
         RouterConfig config,
-        IReadOnlyList<BrowserDefinition> availableBrowsers)
+        IReadOnlyList<BrowserDefinition> availableBrowsers,
+        DefaultAppsStatus defaultAppsStatus)
     {
         var lines = new List<string>
         {
             $"Fallback: {config.FallbackBrowser}",
             $"Tray icon: {(config.ShowTrayIcon ? "visible" : "hidden")}",
             $"Autostart: {(config.StartWithWindows ? "enabled" : "disabled")}",
+            $"Registered as browser: {defaultAppsStatus.RegisteredAsBrowser}",
+            $"HTTP handler: {defaultAppsStatus.HttpHandler ?? "none"}",
+            $"HTTPS handler: {defaultAppsStatus.HttpsHandler ?? "none"}",
             "",
             lastBrowser is null
                 ? "Last browser: none"

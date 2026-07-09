@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Routing;
 
@@ -13,13 +12,21 @@ public sealed class ForegroundWindowTracker : IDisposable
 
     private readonly IReadOnlyList<BrowserDefinition> _browsers;
     private readonly FileLogger _logger;
+    private readonly Win32WindowService _windows;
+    private readonly ProcessInspectionService _processes;
     private readonly WinEventDelegate _callback;
     private nint _hook;
 
-    public ForegroundWindowTracker(IReadOnlyList<BrowserDefinition> browsers, FileLogger logger)
+    public ForegroundWindowTracker(
+        IReadOnlyList<BrowserDefinition> browsers,
+        FileLogger logger,
+        Win32WindowService windows,
+        ProcessInspectionService processes)
     {
         _browsers = browsers;
         _logger = logger;
+        _windows = windows;
+        _processes = processes;
         _callback = HandleForegroundChanged;
     }
 
@@ -62,7 +69,7 @@ public sealed class ForegroundWindowTracker : IDisposable
 
         try
         {
-            GetWindowThreadProcessId(hwnd, out var processId);
+            var processId = _windows.GetProcessId(hwnd);
             using var process = Process.GetProcessById((int)processId);
             var definition = BrowserCatalog.FindByProcessName(_browsers, process.ProcessName);
             if (definition is null)
@@ -70,36 +77,31 @@ public sealed class ForegroundWindowTracker : IDisposable
                 return;
             }
 
+            var details = _processes.Inspect(process.Id);
+            var commandLine = details.CommandLine;
             var state = new ForegroundBrowserState(
                 definition.Id,
                 definition.DisplayName,
                 process.ProcessName,
                 process.Id,
+                details.ParentProcessId,
                 hwnd,
-                ReadWindowTitle(hwnd),
-                TryGetProcessPath(process),
+                _windows.GetTitle(hwnd),
+                _windows.GetClassName(hwnd),
+                details.ExecutablePath ?? TryGetProcessPath(process),
+                commandLine,
+                details.WorkingDirectory,
+                CommandLineFacts.GetUserDataDirectory(commandLine),
+                definition.Id == BrowserId.AdsPower ? CommandLineFacts.GetAdsPowerProfileId(commandLine) : null,
                 DateTimeOffset.Now);
 
-            _logger.Info($"foreground browser: {state.DisplayName}, pid={state.ProcessId}, hwnd=0x{state.WindowHandle:X}, title=\"{state.WindowTitle}\"");
+            _logger.Info($"foreground browser: {state.DisplayName}, pid={state.ProcessId}, parentPid={state.ParentProcessId}, hwnd=0x{state.WindowHandle:X}, class=\"{state.WindowClass}\", title=\"{state.WindowTitle}\", userDataDir=\"{state.UserDataDirectory}\", adspowerProfileId=\"{state.AdsPowerProfileId}\", commandLine=\"{state.CommandLine}\"");
             BrowserActivated?.Invoke(this, state);
         }
         catch (Exception exception)
         {
             _logger.Error("failed to read foreground window", exception);
         }
-    }
-
-    private static string ReadWindowTitle(nint hwnd)
-    {
-        var length = GetWindowTextLength(hwnd);
-        if (length <= 0)
-        {
-            return "";
-        }
-
-        var builder = new StringBuilder(length + 1);
-        _ = GetWindowText(hwnd, builder, builder.Capacity);
-        return builder.ToString();
     }
 
     private static string? TryGetProcessPath(Process process)
@@ -136,12 +138,4 @@ public sealed class ForegroundWindowTracker : IDisposable
     [DllImport("user32.dll")]
     private static extern bool UnhookWinEvent(nint hWinEventHook);
 
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(nint hWnd, StringBuilder lpString, int nMaxCount);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowTextLength(nint hWnd);
 }

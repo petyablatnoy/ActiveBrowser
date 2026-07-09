@@ -1,4 +1,4 @@
-# BrowserRouter
+# ActiveBrowser
 
 Minimal Windows tray app that opens external `http`/`https` links in the last active browser.
 
@@ -23,18 +23,20 @@ dotnet publish .\BrowserRouter.App\BrowserRouter.App.csproj -c Release -o .\publ
 Run from the publish folder:
 
 ```powershell
-.\BrowserRouter.exe --install-user
+.\ActiveBrowser.exe --install-user
 ```
 
-Then choose BrowserRouter for `http` and `https` in the Windows default apps screen that opens.
+Then choose ActiveBrowser for `http` and `https` in the Windows default apps screen that opens.
 
 ## Useful Commands
 
 ```powershell
-.\BrowserRouter.exe
-.\BrowserRouter.exe --diagnostics
-.\BrowserRouter.exe "https://example.com"
+.\ActiveBrowser.exe
+.\ActiveBrowser.exe --diagnostics
+.\ActiveBrowser.exe --dry-run "https://example.com"
+.\ActiveBrowser.exe "https://example.com"
 ```
 
-Config is stored in `%AppData%\BrowserRouter\config.json`.
-Logs are stored in `%AppData%\BrowserRouter\logs`.
+Config is stored in `%AppData%\ActiveBrowser\config.json`.
+State is stored in `%AppData%\ActiveBrowser\state.json`.
+Logs are stored in `%AppData%\ActiveBrowser\logs`.

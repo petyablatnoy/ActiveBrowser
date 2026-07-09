@@ -20,6 +20,17 @@ public sealed class ConfigRepository
 
     public RouterConfig LoadOrCreate()
     {
+        if (!File.Exists(_path) && Runtime.AppPaths.ConfigPath == _path && File.Exists(Runtime.AppPaths.LegacyConfigPath))
+        {
+            var directory = Path.GetDirectoryName(_path);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.Copy(Runtime.AppPaths.LegacyConfigPath, _path, overwrite: false);
+        }
+
         if (!File.Exists(_path))
         {
             var created = new RouterConfig();
