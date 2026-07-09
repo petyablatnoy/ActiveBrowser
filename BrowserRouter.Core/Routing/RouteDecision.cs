@@ -7,6 +7,7 @@ public sealed record RouteDecision(
     string DisplayName,
     string? ExecutablePath,
     IReadOnlyList<string> ExtraArguments,
+    string? UserDataDirectory,
     nint? TargetWindowHandle,
     bool UsedFallback,
     string Reason);

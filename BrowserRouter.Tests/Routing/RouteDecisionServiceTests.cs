@@ -74,8 +74,9 @@ public sealed class RouteDecisionServiceTests
 
         Assert.AreEqual(BrowserId.AdsPower, decision.BrowserId);
         Assert.IsFalse(decision.UsedFallback);
-        Assert.AreEqual("adspower-user-data-dir", decision.Reason);
+        Assert.AreEqual("adspower-devtools-or-user-data-dir", decision.Reason);
         Assert.AreEqual("--user-data-dir=C:\\.ADSPOWER_GLOBAL\\cache\\k1coulqg_hqtgsr", decision.ExtraArguments.Single());
+        Assert.AreEqual("C:\\.ADSPOWER_GLOBAL\\cache\\k1coulqg_hqtgsr", decision.UserDataDirectory);
     }
 
     [TestMethod]

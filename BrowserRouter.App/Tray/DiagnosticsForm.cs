@@ -77,6 +77,8 @@ public sealed class DiagnosticsForm : Form
             lines.Add($"path={lastBrowser.ExecutablePath}");
             lines.Add($"workingDirectory={lastBrowser.WorkingDirectory ?? "unavailable"}");
             lines.Add($"userDataDir={lastBrowser.UserDataDirectory ?? "none"}");
+            lines.Add($"devToolsPort={ChromiumDevToolsUrlOpener.ReadDevToolsPort(lastBrowser.UserDataDirectory)?.ToString() ?? "none"}");
+            lines.Add($"devToolsBrowserPath={ChromiumDevToolsUrlOpener.ReadDevToolsBrowserPath(lastBrowser.UserDataDirectory) ?? "none"}");
             lines.Add($"adsPowerProfileId={lastBrowser.AdsPowerProfileId ?? "none"}");
             lines.Add($"commandLine={lastBrowser.CommandLine ?? "unavailable"}");
             lines.Add($"lastSeenAt={lastBrowser.LastSeenAt:O}");
@@ -96,7 +98,7 @@ public sealed class DiagnosticsForm : Form
         else
         {
             lines.AddRange(detectedWindows.Select(window =>
-                $"{window.DisplayName} pid={window.ProcessId} parentPid={window.ParentProcessId?.ToString() ?? "unknown"} hwnd=0x{window.WindowHandle:X} class={window.WindowClass} title=\"{window.WindowTitle}\" path=\"{window.ExecutablePath}\" userDataDir=\"{window.UserDataDirectory}\" adspowerProfileId=\"{window.AdsPowerProfileId}\""));
+                $"{window.DisplayName} pid={window.ProcessId} parentPid={window.ParentProcessId?.ToString() ?? "unknown"} hwnd=0x{window.WindowHandle:X} class={window.WindowClass} title=\"{window.WindowTitle}\" path=\"{window.ExecutablePath}\" userDataDir=\"{window.UserDataDirectory}\" devToolsPort=\"{ChromiumDevToolsUrlOpener.ReadDevToolsPort(window.UserDataDirectory)?.ToString() ?? "none"}\" adspowerProfileId=\"{window.AdsPowerProfileId}\""));
         }
 
         return string.Join(Environment.NewLine, lines);

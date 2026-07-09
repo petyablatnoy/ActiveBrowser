@@ -6,6 +6,10 @@ namespace BrowserRouter.App.Services;
 public sealed class Win32WindowService
 {
     private const int SwRestore = 9;
+    private static readonly nint HwndTop = 0;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpShowWindow = 0x0040;
 
     public IReadOnlyList<nint> EnumerateTopLevelWindows()
     {
@@ -57,7 +61,42 @@ public sealed class Win32WindowService
         }
 
         ShowWindow(hwnd, SwRestore);
-        SetForegroundWindow(hwnd);
+        BringWindowToTop(hwnd);
+        SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+
+        var foreground = GetForegroundWindow();
+        var targetThread = GetWindowThreadProcessId(hwnd, out _);
+        var foregroundThread = foreground == 0 ? 0 : GetWindowThreadProcessId(foreground, out _);
+        var currentThread = GetCurrentThreadId();
+
+        if (foregroundThread != 0 && foregroundThread != currentThread)
+        {
+            AttachThreadInput(currentThread, foregroundThread, true);
+        }
+
+        if (targetThread != 0 && targetThread != currentThread)
+        {
+            AttachThreadInput(currentThread, targetThread, true);
+        }
+
+        try
+        {
+            SetForegroundWindow(hwnd);
+            SetActiveWindow(hwnd);
+            SetFocus(hwnd);
+        }
+        finally
+        {
+            if (targetThread != 0 && targetThread != currentThread)
+            {
+                AttachThreadInput(currentThread, targetThread, false);
+            }
+
+            if (foregroundThread != 0 && foregroundThread != currentThread)
+            {
+                AttachThreadInput(currentThread, foregroundThread, false);
+            }
+        }
     }
 
     private delegate bool EnumWindowsProc(nint hwnd, nint lParam);
@@ -76,6 +115,27 @@ public sealed class Win32WindowService
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetActiveWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetFocus(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);

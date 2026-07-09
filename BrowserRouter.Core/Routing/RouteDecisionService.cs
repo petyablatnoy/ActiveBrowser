@@ -23,9 +23,10 @@ public sealed class RouteDecisionService
                         "AdsPower",
                         executable,
                         [$"--user-data-dir={lastBrowser.UserDataDirectory}"],
+                        lastBrowser.UserDataDirectory,
                         lastBrowser.WindowHandle,
                         UsedFallback: false,
-                        "adspower-user-data-dir");
+                        "adspower-devtools-or-user-data-dir");
                 }
 
                 return Fallback(config, availableBrowsers, "adspower-missing-user-data-dir");
@@ -41,6 +42,7 @@ public sealed class RouteDecisionService
                         lastDefinition.DisplayName,
                         executable,
                         [],
+                        null,
                         lastBrowser.WindowHandle,
                         UsedFallback: false,
                         "last-browser");
@@ -64,7 +66,7 @@ public sealed class RouteDecisionService
 
         if (fallback is null)
         {
-            return new RouteDecision(config.FallbackBrowser, config.FallbackBrowser.ToString(), null, [], null, true, reason);
+            return new RouteDecision(config.FallbackBrowser, config.FallbackBrowser.ToString(), null, [], null, null, true, reason);
         }
 
         return new RouteDecision(
@@ -72,6 +74,7 @@ public sealed class RouteDecisionService
             fallback.DisplayName,
             FirstExistingPath(fallback.ExecutablePath),
             [],
+            null,
             null,
             UsedFallback: true,
             reason);

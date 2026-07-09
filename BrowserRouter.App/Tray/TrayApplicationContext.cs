@@ -193,7 +193,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
         try
         {
-            _urlLauncher.Launch(decision, url);
+            await _urlLauncher.LaunchAsync(decision, url);
             await _windowActivator.ActivateAfterLaunchAsync(decision.TargetWindowHandle, decision.BrowserId, _availableBrowsers);
         }
         catch (Exception exception)
