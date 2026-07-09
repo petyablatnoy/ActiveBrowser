@@ -13,9 +13,30 @@ static class Program
     [STAThread]
     static async Task Main(string[] args)
     {
+        if (args.Any(arg => string.Equals(arg, "--quit", StringComparison.OrdinalIgnoreCase)))
+        {
+            await SingleInstanceManager.SendAsync(
+                SingleInstanceManager.PipeName,
+                new SingleInstanceMessage(SingleInstanceMessage.QuitCommand),
+                1000);
+            return;
+        }
+
         if (args.Any(arg => string.Equals(arg, "--version", StringComparison.OrdinalIgnoreCase)))
         {
             ConsoleReporter.WriteLine($"ActiveBrowser {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0"}");
+            return;
+        }
+
+        if (args.Any(arg => string.Equals(arg, "--register-default-browser", StringComparison.OrdinalIgnoreCase)))
+        {
+            new DefaultBrowserRegistrar().RegisterCurrentUser(Environment.ProcessPath ?? Application.ExecutablePath);
+            return;
+        }
+
+        if (args.Any(arg => string.Equals(arg, "--open-default-apps", StringComparison.OrdinalIgnoreCase)))
+        {
+            new DefaultBrowserRegistrar().OpenDefaultAppsSettings();
             return;
         }
 
