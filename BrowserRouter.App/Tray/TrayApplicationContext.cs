@@ -1,3 +1,4 @@
+using BrowserRouter.App.Localization;
 using BrowserRouter.App.Runtime;
 using BrowserRouter.App.Services;
 using BrowserRouter.Core.Browsers;
@@ -28,6 +29,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private IReadOnlyList<BrowserDefinition> _availableBrowsers;
     private ForegroundWindowTracker _tracker;
     private ForegroundBrowserState? _lastBrowser;
+    private UiText T => new(_config.Language);
 
     public TrayApplicationContext(SingleInstanceMessage startupMessage)
     {
@@ -90,27 +92,28 @@ public sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(CreateFallbackMenu());
         menu.Items.Add(CreateAutostartItem());
-        menu.Items.Add("Register as default browser...", null, (_, _) => RegisterDefaultBrowser());
+        menu.Items.Add(T["RegisterDefault"], null, (_, _) => RegisterDefaultBrowser());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Show status", null, (_, _) => ShowStatus());
-        menu.Items.Add("Show diagnostics", null, (_, _) => ShowDiagnostics());
+        menu.Items.Add(T["ShowStatus"], null, (_, _) => ShowStatus());
+        menu.Items.Add(T["ShowDiagnostics"], null, (_, _) => ShowDiagnostics());
         menu.Items.Add(CreateTrayVisibilityItem());
+        menu.Items.Add(CreateLanguageMenu());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => ExitApplication());
+        menu.Items.Add(T["Exit"], null, (_, _) => ExitApplication());
         return menu;
     }
 
     private ToolStripMenuItem CreateStatusItem()
     {
         var text = _lastBrowser is null
-            ? "Last browser: none"
-            : $"Last browser: {_lastBrowser.DisplayName}";
+            ? T["LastBrowserNone"]
+            : $"{T["LastBrowser"]}: {_lastBrowser.DisplayName}";
         return new ToolStripMenuItem(text) { Enabled = false };
     }
 
     private ToolStripMenuItem CreateFallbackMenu()
     {
-        var item = new ToolStripMenuItem("Fallback browser");
+        var item = new ToolStripMenuItem(T["FallbackBrowser"]);
         foreach (var browser in _availableBrowsers.Where(browser => browser.SupportsDirectLaunch))
         {
             var browserItem = new ToolStripMenuItem(browser.DisplayName)
@@ -132,7 +135,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private ToolStripMenuItem CreateAutostartItem()
     {
-        var item = new ToolStripMenuItem("Start with Windows")
+        var item = new ToolStripMenuItem(T["StartWithWindows"])
         {
             Checked = _config.StartWithWindows
         };
@@ -150,7 +153,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private ToolStripMenuItem CreateTrayVisibilityItem()
     {
-        var item = new ToolStripMenuItem("Show tray icon")
+        var item = new ToolStripMenuItem(T["ShowTrayIcon"])
         {
             Checked = _config.ShowTrayIcon
         };
@@ -162,6 +165,27 @@ public sealed class TrayApplicationContext : ApplicationContext
             _notifyIcon.Visible = _config.ShowTrayIcon;
             RefreshMenu();
         };
+
+        return item;
+    }
+
+    private ToolStripMenuItem CreateLanguageMenu()
+    {
+        var item = new ToolStripMenuItem(T["Language"]);
+        foreach (var language in new[] { AppLanguage.English, AppLanguage.Russian })
+        {
+            var languageItem = new ToolStripMenuItem(language == AppLanguage.English ? T["English"] : T["Russian"])
+            {
+                Checked = _config.Language == language
+            };
+            languageItem.Click += (_, _) =>
+            {
+                _config.Language = language;
+                _configRepository.Save(_config);
+                RefreshMenu();
+            };
+            item.DropDownItems.Add(languageItem);
+        }
 
         return item;
     }
@@ -223,7 +247,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private void ShowStatus()
     {
-        using var form = new StatusForm(_lastBrowser, _config, _availableBrowsers, _defaultApps.Read());
+        using var form = new StatusForm(_lastBrowser, _config, _availableBrowsers, _defaultApps.Read(), T);
         form.ShowDialog();
     }
 
@@ -236,6 +260,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             _defaultApps.Read(),
             detectedWindows,
             _config,
+            T,
             isSingleInstance: true);
         form.ShowDialog();
     }

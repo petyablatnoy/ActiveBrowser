@@ -1,4 +1,5 @@
 using BrowserRouter.App.Services;
+using BrowserRouter.App.Localization;
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Config;
 using BrowserRouter.Core.Routing;
@@ -13,9 +14,10 @@ public sealed class DiagnosticsForm : Form
         DefaultAppsStatus defaultAppsStatus,
         IReadOnlyList<DetectedBrowserWindow> detectedWindows,
         RouterConfig config,
+        UiText uiText,
         bool isSingleInstance)
     {
-        Text = "ActiveBrowser Diagnostics";
+        Text = uiText["DiagnosticsTitle"];
         StartPosition = FormStartPosition.CenterScreen;
         Width = 640;
         Height = 420;

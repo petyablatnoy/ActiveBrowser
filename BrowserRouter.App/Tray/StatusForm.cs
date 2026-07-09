@@ -1,4 +1,5 @@
 using BrowserRouter.App.Services;
+using BrowserRouter.App.Localization;
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Config;
 using BrowserRouter.Core.Routing;
@@ -11,9 +12,10 @@ public sealed class StatusForm : Form
         ForegroundBrowserState? lastBrowser,
         RouterConfig config,
         IReadOnlyList<BrowserDefinition> availableBrowsers,
-        DefaultAppsStatus defaultAppsStatus)
+        DefaultAppsStatus defaultAppsStatus,
+        UiText uiText)
     {
-        Text = "ActiveBrowser Status";
+        Text = uiText["StatusTitle"];
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -28,12 +30,12 @@ public sealed class StatusForm : Form
             ReadOnly = true,
             BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
-            Text = BuildStatus(lastBrowser, config, availableBrowsers, defaultAppsStatus)
+            Text = BuildStatus(lastBrowser, config, availableBrowsers, defaultAppsStatus, uiText)
         };
 
         var close = new Button
         {
-            Text = "Close",
+            Text = uiText["Close"],
             Dock = DockStyle.Bottom,
             Height = 36
         };
@@ -47,26 +49,27 @@ public sealed class StatusForm : Form
         ForegroundBrowserState? lastBrowser,
         RouterConfig config,
         IReadOnlyList<BrowserDefinition> availableBrowsers,
-        DefaultAppsStatus defaultAppsStatus)
+        DefaultAppsStatus defaultAppsStatus,
+        UiText uiText)
     {
         var lines = new List<string>
         {
-            $"Fallback: {config.FallbackBrowser}",
-            $"Tray icon: {(config.ShowTrayIcon ? "visible" : "hidden")}",
-            $"Autostart: {(config.StartWithWindows ? "enabled" : "disabled")}",
-            $"Registered as browser: {defaultAppsStatus.RegisteredAsBrowser}",
-            $"HTTP handler: {defaultAppsStatus.HttpHandler ?? "none"}",
-            $"HTTPS handler: {defaultAppsStatus.HttpsHandler ?? "none"}",
+            $"{uiText["Fallback"]}: {config.FallbackBrowser}",
+            $"{uiText["TrayIcon"]}: {(config.ShowTrayIcon ? uiText["Visible"] : uiText["Hidden"])}",
+            $"{uiText["Autostart"]}: {(config.StartWithWindows ? uiText["Enabled"] : uiText["Disabled"])}",
+            $"{uiText["RegisteredAsBrowser"]}: {defaultAppsStatus.RegisteredAsBrowser}",
+            $"{uiText["HttpHandler"]}: {defaultAppsStatus.HttpHandler ?? "none"}",
+            $"{uiText["HttpsHandler"]}: {defaultAppsStatus.HttpsHandler ?? "none"}",
             "",
             lastBrowser is null
-                ? "Last browser: none"
-                : $"Last browser: {lastBrowser.DisplayName} pid={lastBrowser.ProcessId} title=\"{lastBrowser.WindowTitle}\"",
+                ? uiText["LastBrowserNone"]
+                : $"{uiText["LastBrowser"]}: {lastBrowser.DisplayName} pid={lastBrowser.ProcessId} title=\"{lastBrowser.WindowTitle}\"",
             "",
-            "Available browsers:"
+            $"{uiText["AvailableBrowsers"]}:"
         };
 
         lines.AddRange(availableBrowsers.Select(browser =>
-            $"- {browser.DisplayName}: {(File.Exists(browser.ExecutablePath) ? browser.ExecutablePath : "not found")}"));
+            $"- {browser.DisplayName}: {(File.Exists(browser.ExecutablePath) ? browser.ExecutablePath : uiText["NotFound"])}"));
 
         return string.Join(Environment.NewLine, lines);
     }

@@ -14,6 +14,8 @@ public sealed class RouterConfig
 
     public bool LogFullUrls { get; set; } = true;
 
+    public AppLanguage Language { get; set; } = AppLanguage.English;
+
     public List<BrowserConfig> EnabledBrowsers { get; set; } =
         BrowserCatalog.Defaults.Select(BrowserConfig.FromDefinition).ToList();
 }

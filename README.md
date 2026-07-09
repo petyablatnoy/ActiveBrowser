@@ -53,10 +53,21 @@ The installer uses the fixed per-user path `%LocalAppData%\ActiveBrowser`, updat
 
 Installer UX:
 
+- language selection: English or Russian;
 - welcome page with a short explanation;
-- install location page;
 - confirmation page describing what will change;
 - finish page with optional checkboxes to start ActiveBrowser and open Windows Default Apps.
+
+The install path is fixed to `%LocalAppData%\ActiveBrowser` to keep updates, autostart, and Windows URL registration predictable.
+
+After installation:
+
+1. Keep `Open Windows Default Apps settings` checked on the finish page.
+2. In Windows settings, search for `ActiveBrowser`.
+3. Assign ActiveBrowser to both `http` and `https`.
+4. ActiveBrowser will then route external links to the last active supported browser.
+
+The app UI language can be changed later from the tray menu: `Language -> English/Russian`. English is the default.
 
 ## Developer Install
 
