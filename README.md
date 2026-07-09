@@ -51,6 +51,13 @@ Run:
 
 The installer uses the fixed per-user path `%LocalAppData%\ActiveBrowser`, updates over existing versions, starts ActiveBrowser, and opens Windows Default Apps. Choose ActiveBrowser for `http` and `https`.
 
+Installer UX:
+
+- welcome page with a short explanation;
+- install location page;
+- confirmation page describing what will change;
+- finish page with optional checkboxes to start ActiveBrowser and open Windows Default Apps.
+
 ## Developer Install
 
 From the publish folder:

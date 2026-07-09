@@ -1,6 +1,7 @@
 Unicode true
 ManifestSupportedOS all
 RequestExecutionLevel user
+SetCompressor /SOLID lzma
 
 !ifndef VERSION
   !define VERSION "0.1.0"
@@ -18,12 +19,29 @@ RequestExecutionLevel user
 !define COMPANY_NAME "ActiveBrowser"
 !define APP_EXE "ActiveBrowser.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ActiveBrowser"
+!define MUI_ICON "..\ico.ico"
+!define MUI_UNICON "..\ico.ico"
+!define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TITLE "Install ActiveBrowser ${VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "ActiveBrowser is a lightweight Windows tray app that opens external links in the browser you used last.$\r$\n$\r$\nSupported browsers: Chrome, Edge, Firefox, Brave, and AdsPower/SunBrowser.$\r$\n$\r$\nThe installer will install ActiveBrowser for the current Windows user, enable startup with Windows, and register it as a browser option. Windows will still ask you to choose ActiveBrowser for http and https links manually."
+!define MUI_FINISHPAGE_TITLE "ActiveBrowser is installed"
+!define MUI_FINISHPAGE_TEXT "To finish setup, choose ActiveBrowser for http and https in Windows Default Apps."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
+!define MUI_FINISHPAGE_RUN_TEXT "Start ActiveBrowser now"
+!define MUI_FINISHPAGE_SHOWREADME "ms-settings:defaultapps"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open Windows Default Apps settings"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenDefaultAppsSettings
+
+!include "MUI2.nsh"
+!include "LogicLib.nsh"
 
 Name "${APP_NAME}"
 OutFile "${OUTPUT_FILE}"
 InstallDir "$LOCALAPPDATA\ActiveBrowser"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 BrandingText "${APP_NAME} ${VERSION}"
+Icon "..\ico.ico"
+UninstallIcon "..\ico.ico"
 
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
@@ -37,9 +55,40 @@ ShowInstDetails show
 ShowUninstDetails show
 AutoCloseWindow false
 
-Page instfiles
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+Page custom ConfirmInstallPage ConfirmInstallPageLeave
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
 UninstPage uninstConfirm
-UninstPage instfiles
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Var ConfirmText
+
+Function .onInit
+  SetShellVarContext current
+FunctionEnd
+
+Function ConfirmInstallPage
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+
+  ${NSD_CreateLabel} 0 0 100% 100% "Ready to install ActiveBrowser.$\r$\n$\r$\nInstall location:$\r$\n$INSTDIR$\r$\n$\r$\nThis setup will:$\r$\n- stop the currently running ActiveBrowser, if any;$\r$\n- install or update files in the location above;$\r$\n- enable startup with Windows for the current user;$\r$\n- register ActiveBrowser as a browser option;$\r$\n- keep your config and logs in %AppData%\ActiveBrowser.$\r$\n$\r$\nAfter installation, Windows Default Apps will open if you keep the finish-page checkbox enabled. Choose ActiveBrowser for http and https there."
+  Pop $ConfirmText
+
+  nsDialogs::Show
+FunctionEnd
+
+Function ConfirmInstallPageLeave
+FunctionEnd
+
+Function OpenDefaultAppsSettings
+  ExecShell "open" "ms-settings:defaultapps"
+FunctionEnd
 
 Section "Install"
   SetShellVarContext current
@@ -84,12 +133,6 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
-
-  DetailPrint "Starting ActiveBrowser..."
-  Exec '"$INSTDIR\${APP_EXE}"'
-
-  DetailPrint "Opening Windows Default Apps settings..."
-  ExecShell "open" "ms-settings:defaultapps"
 SectionEnd
 
 Section "Uninstall"
