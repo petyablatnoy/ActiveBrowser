@@ -1,6 +1,7 @@
 param(
     [string]$Configuration = "Release",
-    [string]$Version = "0.1.0"
+    [string]$Version = "0.1.0",
+    [string]$Runtime = "win-x64"
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,12 +35,21 @@ Get-Process ActiveBrowser -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$root\*" } |
     Stop-Process -Force
 
+if (Test-Path $publishDir) {
+    Remove-Item -LiteralPath $publishDir -Recurse -Force
+}
+
 Invoke-Checked dotnet `
     @(
         "publish",
         (Join-Path $root "BrowserRouter.App\BrowserRouter.App.csproj"),
         "-c",
         $Configuration,
+        "-r",
+        $Runtime,
+        "--self-contained",
+        "true",
+        "-p:PublishSingleFile=false",
         "-o",
         $publishDir
     )
