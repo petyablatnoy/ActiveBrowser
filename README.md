@@ -69,6 +69,8 @@ After installation:
 
 The app UI language can be changed later from the tray menu: `Language -> English/Russian`. English is the default.
 
+If the tray icon is hidden, launch ActiveBrowser again from Start Menu. It will show a small restore window with a `Show tray icon` button instead of starting a second copy.
+
 ## Developer Install
 
 From the publish folder:

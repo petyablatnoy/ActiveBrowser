@@ -204,7 +204,7 @@ public sealed class TrayApplicationContext : ApplicationContext
                 ExitApplication();
                 break;
             default:
-                ShowStatus();
+                ShowRestoreWindow();
                 break;
         }
     }
@@ -249,6 +249,18 @@ public sealed class TrayApplicationContext : ApplicationContext
     {
         using var form = new StatusForm(_lastBrowser, _config, _availableBrowsers, _defaultApps.Read(), T);
         form.ShowDialog();
+    }
+
+    private void ShowRestoreWindow()
+    {
+        using var form = new RestoreTrayForm(_config, T);
+        if (form.ShowDialog() == DialogResult.Yes)
+        {
+            _config.ShowTrayIcon = true;
+            _configRepository.Save(_config);
+            _notifyIcon.Visible = true;
+            RefreshMenu();
+        }
     }
 
     private void ShowDiagnostics()
