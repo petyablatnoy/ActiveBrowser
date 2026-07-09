@@ -1,0 +1,73 @@
+using BrowserRouter.Core.Browsers;
+using BrowserRouter.Core.Config;
+
+namespace BrowserRouter.Core.Routing;
+
+public sealed class RouteDecisionService
+{
+    public RouteDecision Decide(
+        RouterConfig config,
+        ForegroundBrowserState? lastBrowser,
+        IReadOnlyList<BrowserDefinition> availableBrowsers)
+    {
+        if (lastBrowser is not null)
+        {
+            var lastDefinition = BrowserCatalog.FindById(availableBrowsers, lastBrowser.BrowserId);
+            if (lastDefinition is { SupportsDirectLaunch: true })
+            {
+                var executable = FirstExistingPath(lastBrowser.ExecutablePath, lastDefinition.ExecutablePath);
+                if (executable is not null)
+                {
+                    return new RouteDecision(
+                        lastDefinition.Id,
+                        lastDefinition.DisplayName,
+                        executable,
+                        UsedFallback: false,
+                        "last-browser");
+                }
+            }
+
+            if (lastBrowser.BrowserId == BrowserId.AdsPower)
+            {
+                return Fallback(config, availableBrowsers, "adspower-diagnostic-only");
+            }
+        }
+
+        return Fallback(config, availableBrowsers, "no-direct-last-browser");
+    }
+
+    private static RouteDecision Fallback(
+        RouterConfig config,
+        IReadOnlyList<BrowserDefinition> availableBrowsers,
+        string reason)
+    {
+        var fallback = FirstLaunchable(
+            BrowserCatalog.FindById(availableBrowsers, config.FallbackBrowser),
+            BrowserCatalog.FindById(availableBrowsers, BrowserId.Chrome))
+            ?? availableBrowsers.FirstOrDefault(browser =>
+                browser.SupportsDirectLaunch && FirstExistingPath(browser.ExecutablePath) is not null);
+
+        if (fallback is null)
+        {
+            return new RouteDecision(config.FallbackBrowser, config.FallbackBrowser.ToString(), null, true, reason);
+        }
+
+        return new RouteDecision(
+            fallback.Id,
+            fallback.DisplayName,
+            FirstExistingPath(fallback.ExecutablePath),
+            UsedFallback: true,
+            reason);
+    }
+
+    private static BrowserDefinition? FirstLaunchable(params BrowserDefinition?[] browsers)
+    {
+        return browsers.FirstOrDefault(browser =>
+            browser is { SupportsDirectLaunch: true } && FirstExistingPath(browser.ExecutablePath) is not null);
+    }
+
+    private static string? FirstExistingPath(params string?[] paths)
+    {
+        return paths.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
+    }
+}
