@@ -5,18 +5,22 @@ namespace BrowserRouter.App.Services;
 
 public sealed class Win32WindowService
 {
+    private const int SwShow = 5;
     private const int SwRestore = 9;
+    private const uint GaRoot = 2;
+    private const uint GwOwner = 4;
+    private const int GwlExStyle = -20;
+    private const long WsExToolWindow = 0x00000080L;
     private static readonly nint HwndTop = 0;
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
-    private const uint SwpShowWindow = 0x0040;
 
     public IReadOnlyList<nint> EnumerateTopLevelWindows()
     {
         var windows = new List<nint>();
         EnumWindows((hwnd, _) =>
         {
-            if (IsWindowVisible(hwnd))
+            if (IsTrackableBrowserWindow(hwnd))
             {
                 windows.Add(hwnd);
             }
@@ -27,9 +31,54 @@ public sealed class Win32WindowService
         return windows;
     }
 
+    public bool IsTrackableBrowserWindow(nint hwnd)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd) || !IsWindowVisible(hwnd))
+        {
+            return false;
+        }
+
+        if (GetAncestor(hwnd, GaRoot) != hwnd)
+        {
+            return false;
+        }
+
+        if (GetWindow(hwnd, GwOwner) != 0)
+        {
+            return false;
+        }
+
+        if ((GetExtendedStyle(hwnd) & WsExToolWindow) != 0)
+        {
+            return false;
+        }
+
+        return !string.IsNullOrWhiteSpace(GetTitle(hwnd));
+    }
+
+    public bool IsWindowAliveForProcess(nint hwnd, int expectedProcessId)
+    {
+        if (hwnd == 0 || expectedProcessId <= 0 || !IsWindow(hwnd) || !IsWindowVisible(hwnd))
+        {
+            return false;
+        }
+
+        return GetProcessId(hwnd) == (uint)expectedProcessId;
+    }
+
+    public nint GetForegroundWindowHandle()
+    {
+        return GetForegroundWindow();
+    }
+
+    public bool IsMinimized(nint hwnd)
+    {
+        return hwnd != 0 && IsWindow(hwnd) && IsIconic(hwnd);
+    }
+
     public uint GetProcessId(nint hwnd)
     {
-        GetWindowThreadProcessId(hwnd, out var processId);
+        _ = GetWindowThreadProcessId(hwnd, out var processId);
         return processId;
     }
 
@@ -53,30 +102,46 @@ public sealed class Win32WindowService
         return builder.ToString();
     }
 
-    public void RestoreAndActivate(nint hwnd)
+    public bool RestoreAndActivate(nint hwnd)
     {
         if (hwnd == 0 || !IsWindow(hwnd))
         {
-            return;
+            return false;
         }
 
-        ShowWindow(hwnd, SwRestore);
+        if (IsIconic(hwnd))
+        {
+            ShowWindow(hwnd, SwRestore);
+        }
+        else if (!IsWindowVisible(hwnd))
+        {
+            ShowWindow(hwnd, SwShow);
+        }
+
         BringWindowToTop(hwnd);
-        SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+        SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0, SwpNoMove | SwpNoSize);
 
         var foreground = GetForegroundWindow();
+        if (foreground == hwnd)
+        {
+            return true;
+        }
+
         var targetThread = GetWindowThreadProcessId(hwnd, out _);
         var foregroundThread = foreground == 0 ? 0 : GetWindowThreadProcessId(foreground, out _);
         var currentThread = GetCurrentThreadId();
 
+        var attachedForeground = false;
+        var attachedTarget = false;
+
         if (foregroundThread != 0 && foregroundThread != currentThread)
         {
-            AttachThreadInput(currentThread, foregroundThread, true);
+            attachedForeground = AttachThreadInput(currentThread, foregroundThread, true);
         }
 
-        if (targetThread != 0 && targetThread != currentThread)
+        if (targetThread != 0 && targetThread != currentThread && targetThread != foregroundThread)
         {
-            AttachThreadInput(currentThread, targetThread, true);
+            attachedTarget = AttachThreadInput(currentThread, targetThread, true);
         }
 
         try
@@ -87,16 +152,25 @@ public sealed class Win32WindowService
         }
         finally
         {
-            if (targetThread != 0 && targetThread != currentThread)
+            if (attachedTarget)
             {
                 AttachThreadInput(currentThread, targetThread, false);
             }
 
-            if (foregroundThread != 0 && foregroundThread != currentThread)
+            if (attachedForeground)
             {
                 AttachThreadInput(currentThread, foregroundThread, false);
             }
         }
+
+        return true;
+    }
+
+    private static long GetExtendedStyle(nint hwnd)
+    {
+        return nint.Size == 8
+            ? GetWindowLongPtr(hwnd, GwlExStyle)
+            : GetWindowLong(hwnd, GwlExStyle);
     }
 
     private delegate bool EnumWindowsProc(nint hwnd, nint lParam);
@@ -109,6 +183,21 @@ public sealed class Win32WindowService
 
     [DllImport("user32.dll")]
     private static extern bool IsWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint hWnd, uint gaFlags);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindow(nint hWnd, uint uCmd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(nint hWnd, int nCmdShow);

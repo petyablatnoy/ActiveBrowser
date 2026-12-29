@@ -6,7 +6,9 @@ namespace BrowserRouter.App.Services;
 public sealed class DefaultBrowserRegistrar
 {
     private const string AppKey = @"Software\Clients\StartMenuInternet\ActiveBrowser";
+    private const string LegacyAppKey = @"Software\Clients\StartMenuInternet\BrowserRouter";
     private const string ProgId = DefaultAppsStatusService.ProgId;
+    private const string LegacyProgId = "BrowserRouterURL";
 
     public void RegisterCurrentUser(string executablePath)
     {
@@ -53,6 +55,18 @@ public sealed class DefaultBrowserRegistrar
 
         using var registeredApps = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications");
         registeredApps.SetValue(DefaultAppsStatusService.RegisteredApplicationName, $@"{AppKey}\Capabilities");
+    }
+
+    public void UnregisterCurrentUser()
+    {
+        Registry.CurrentUser.DeleteSubKeyTree(AppKey, throwOnMissingSubKey: false);
+        Registry.CurrentUser.DeleteSubKeyTree(LegacyAppKey, throwOnMissingSubKey: false);
+        Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{ProgId}", throwOnMissingSubKey: false);
+        Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{LegacyProgId}", throwOnMissingSubKey: false);
+
+        using var registeredApps = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", writable: true);
+        registeredApps?.DeleteValue(DefaultAppsStatusService.RegisteredApplicationName, throwOnMissingValue: false);
+        registeredApps?.DeleteValue("BrowserRouter", throwOnMissingValue: false);
     }
 
     public void OpenDefaultAppsSettings()

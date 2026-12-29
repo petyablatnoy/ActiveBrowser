@@ -12,7 +12,7 @@ public sealed class RouterConfig
 
     public NotificationMode Notifications { get; set; } = NotificationMode.ErrorsOnly;
 
-    public bool LogFullUrls { get; set; } = true;
+    public bool LogFullUrls { get; set; } = false;
 
     public AppLanguage Language { get; set; } = AppLanguage.English;
 

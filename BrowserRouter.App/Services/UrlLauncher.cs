@@ -3,21 +3,34 @@ using BrowserRouter.Core.Routing;
 
 namespace BrowserRouter.App.Services;
 
+public enum LaunchMethod
+{
+    Process,
+    DevTools
+}
+
+public sealed record LaunchResult(bool Succeeded, LaunchMethod Method, string? FailureReason = null);
+
 public sealed class UrlLauncher
 {
     private readonly ChromiumDevToolsUrlOpener _devToolsUrlOpener = new();
 
-    public async Task LaunchAsync(RouteDecision decision, string url)
+    public async Task<LaunchResult> LaunchAsync(RouteDecision decision, string url)
     {
-        if (!string.IsNullOrWhiteSpace(decision.UserDataDirectory)
-            && await _devToolsUrlOpener.TryOpenAsync(decision.UserDataDirectory, url))
+        if (decision.RequiresDevTools)
         {
-            return;
+            if (string.IsNullOrWhiteSpace(decision.UserDataDirectory))
+            {
+                return new LaunchResult(false, LaunchMethod.DevTools, "missing-user-data-dir");
+            }
+
+            var devToolsResult = await _devToolsUrlOpener.TryOpenAsync(decision.UserDataDirectory, url);
+            return new LaunchResult(devToolsResult.Succeeded, LaunchMethod.DevTools, devToolsResult.FailureReason);
         }
 
         if (string.IsNullOrWhiteSpace(decision.ExecutablePath) || !File.Exists(decision.ExecutablePath))
         {
-            throw new InvalidOperationException($"Executable for {decision.DisplayName} was not found.");
+            return new LaunchResult(false, LaunchMethod.Process, $"Executable for {decision.DisplayName} was not found.");
         }
 
         var startInfo = new ProcessStartInfo
@@ -32,5 +45,6 @@ public sealed class UrlLauncher
 
         startInfo.ArgumentList.Add(url);
         Process.Start(startInfo);
+        return new LaunchResult(true, LaunchMethod.Process);
     }
 }

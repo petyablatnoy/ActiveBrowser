@@ -1,6 +1,7 @@
-namespace BrowserRouter.App.Services;
-
+using System.Diagnostics;
 using BrowserRouter.Core.Browsers;
+
+namespace BrowserRouter.App.Services;
 
 public sealed class WindowActivator
 {
@@ -16,22 +17,68 @@ public sealed class WindowActivator
     public async Task ActivateAfterLaunchAsync(
         nint? targetWindowHandle,
         BrowserId browserId,
+        LaunchMethod launchMethod,
         IReadOnlyList<BrowserDefinition> browsers)
     {
-        await Task.Delay(350);
-
-        if (targetWindowHandle is null or 0)
+        if (launchMethod == LaunchMethod.DevTools)
         {
-            var detected = _detector.Detect(browsers)
-                .FirstOrDefault(window => window.BrowserId == browserId);
-            if (detected is not null)
-            {
-                _windows.RestoreAndActivate(detected.WindowHandle);
-            }
-
+            await Task.Delay(80);
+            ActivateTargetOrDetected(targetWindowHandle, browserId, browsers);
             return;
         }
 
-        _windows.RestoreAndActivate(targetWindowHandle.Value);
+        await Task.Delay(250);
+
+        if (IsBrowserAlreadyInForeground(browserId, browsers))
+        {
+            return;
+        }
+
+        ActivateTargetOrDetected(targetWindowHandle, browserId, browsers);
+    }
+
+    private void ActivateTargetOrDetected(
+        nint? targetWindowHandle,
+        BrowserId browserId,
+        IReadOnlyList<BrowserDefinition> browsers)
+    {
+        if (targetWindowHandle is not null and not 0
+            && _windows.RestoreAndActivate(targetWindowHandle.Value))
+        {
+            return;
+        }
+
+        var detected = _detector.Detect(browsers)
+            .FirstOrDefault(window => window.BrowserId == browserId);
+        if (detected is not null)
+        {
+            _windows.RestoreAndActivate(detected.WindowHandle);
+        }
+    }
+
+    private bool IsBrowserAlreadyInForeground(BrowserId browserId, IReadOnlyList<BrowserDefinition> browsers)
+    {
+        var foreground = _windows.GetForegroundWindowHandle();
+        if (foreground == 0 || _windows.IsMinimized(foreground))
+        {
+            return false;
+        }
+
+        try
+        {
+            var processId = (int)_windows.GetProcessId(foreground);
+            if (processId <= 0)
+            {
+                return false;
+            }
+
+            using var process = Process.GetProcessById(processId);
+            var definition = BrowserCatalog.FindByProcessName(browsers, process.ProcessName);
+            return definition?.Id == browserId;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

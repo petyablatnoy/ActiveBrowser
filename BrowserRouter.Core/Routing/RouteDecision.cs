@@ -10,4 +10,5 @@ public sealed record RouteDecision(
     string? UserDataDirectory,
     nint? TargetWindowHandle,
     bool UsedFallback,
-    string Reason);
+    string Reason,
+    bool RequiresDevTools = false);

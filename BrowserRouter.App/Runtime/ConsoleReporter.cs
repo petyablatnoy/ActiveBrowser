@@ -5,6 +5,7 @@ namespace BrowserRouter.App.Runtime;
 public static class ConsoleReporter
 {
     private const int AttachParentProcess = -1;
+    private static bool _initialized;
 
     public static void WriteLine(string value)
     {
@@ -14,6 +15,12 @@ public static class ConsoleReporter
 
     private static void EnsureConsole()
     {
+        if (_initialized)
+        {
+            return;
+        }
+
+        _initialized = true;
         if (!AttachConsole(AttachParentProcess))
         {
             AllocConsole();

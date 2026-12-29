@@ -8,10 +8,24 @@ public sealed class AutostartService
     private const string ValueName = "ActiveBrowser";
     private const string LegacyValueName = "BrowserRouter";
 
-    public bool IsEnabled()
+    public bool IsEnabled(string? expectedExecutablePath = null)
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
-        return key?.GetValue(ValueName) is string;
+        if (key?.GetValue(ValueName) is not string value || string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(expectedExecutablePath))
+        {
+            return true;
+        }
+
+        var registeredPath = value.Trim().Trim('"');
+        return string.Equals(
+            Path.GetFullPath(registeredPath),
+            Path.GetFullPath(expectedExecutablePath),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     public void SetEnabled(bool enabled, string executablePath)
@@ -25,6 +39,7 @@ public sealed class AutostartService
         else
         {
             key.DeleteValue(ValueName, throwOnMissingValue: false);
+            key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         }
     }
 }

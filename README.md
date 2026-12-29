@@ -12,25 +12,27 @@ It is useful when you work with multiple browsers or browser profiles and want l
 - Brave
 - AdsPower / SunBrowser
 
-AdsPower/SunBrowser support uses the active profile's Chromium DevTools port when available, with an executable fallback for cases where DevTools is not exposed.
+AdsPower/SunBrowser profiles are routed exclusively via the running profile's verified Chromium DevTools port. If the profile is closed or DevTools is unreachable, ActiveBrowser **never** launches a bare `SunBrowser.exe` outside AdsPower — instead it falls back to the previous still-open regular browser or your configured fallback browser.
 
 ## Features
 
-- Routes `http` and `https` links to the last active supported browser.
-- Tracks browser focus using Windows foreground-window events, without polling.
-- Runs as a single-instance tray app.
+- Routes `http` and `https` links using an MRU (Most Recently Used) history of live browser windows.
+- Restores the last regular browser from `state.json` after restarts or when all browser windows are closed, falling back to your configured fallback browser.
+- Tracks browser focus using Windows `SetWinEventHook` foreground events and native Win32/NT process inspection (no polling, no WMI stalls).
+- Filters out auxiliary/popup/empty-title windows and preserves maximized window state when bringing a browser to the foreground.
+- Privacy-first logging: logs only `scheme://host/...` by default (`LogFullUrls: false` in `config.json`).
+- Runs as a single-instance tray app with concurrent named-pipe IPC so simultaneous links are not dropped.
 - Can hide the tray icon and restore it later from Start Menu.
 - Supports English and Russian UI.
-- Includes diagnostics for browser detection, Windows default-app status, and AdsPower/SunBrowser profile details.
-- Installs per user without administrator rights.
-- Supports updates over an existing installation.
+- Includes diagnostics for browser detection, MRU history, Windows default-app status, and AdsPower/SunBrowser profile details.
+- Installs per user as a single-file executable without administrator rights, supports clean updates and full uninstall (including registry cleanup).
 
 ## Installation
 
 Download and run:
 
 ```text
-ActiveBrowserSetup-0.1.0.exe
+ActiveBrowserSetup-0.2.0.exe
 ```
 
 The installer is self-contained for Windows x64. It does not require a preinstalled .NET Runtime.
@@ -38,6 +40,7 @@ The installer is self-contained for Windows x64. It does not require a preinstal
 The installer:
 
 - installs ActiveBrowser to `%LocalAppData%\ActiveBrowser`;
+- cleans up older files when upgrading from previous versions;
 - registers ActiveBrowser as a browser option in Windows;
 - enables startup with Windows for the current user;
 - creates Start Menu shortcuts;
@@ -73,9 +76,9 @@ Open diagnostics from the tray menu or Start Menu shortcut.
 Diagnostics show:
 
 - current Windows default-app handler status;
-- runtime mode;
+- runtime mode, `LogFullUrls` status, and last direct browser;
 - tray/autostart/single-instance status;
-- last active browser;
+- last active browser and MRU history;
 - detected browser windows;
 - AdsPower/SunBrowser process details, including profile ID, user data directory, DevTools port, window class, command line, and parent PID.
 
@@ -90,8 +93,8 @@ Requirements:
 Build and test:
 
 ```powershell
-dotnet build
-dotnet test
+dotnet build -c Release
+dotnet test -c Release --no-build
 ```
 
 Build the installer:
@@ -103,18 +106,20 @@ Build the installer:
 The installer is created at:
 
 ```text
-dist\ActiveBrowserSetup-0.1.0.exe
+dist\ActiveBrowserSetup-0.2.0.exe
 ```
 
-The build script creates a self-contained `win-x64` installer by default.
+The build script creates a single-file self-contained `win-x64` installer by default.
 
 ## Useful Developer Commands
 
 From the publish folder:
 
 ```powershell
+.\ActiveBrowser.exe --version
 .\ActiveBrowser.exe --diagnostics
 .\ActiveBrowser.exe --dry-run "https://example.com"
+.\ActiveBrowser.exe --unregister-default-browser
 .\ActiveBrowser.exe --quit
 ```
 
@@ -141,25 +146,27 @@ ActiveBrowser — лёгкая программа для Windows, которая
 - Brave
 - AdsPower / SunBrowser
 
-Для AdsPower/SunBrowser используется Chromium DevTools порт активного профиля, если он доступен. Если DevTools недоступен, используется запасной способ через запуск исполняемого файла.
+Профили AdsPower/SunBrowser открываются исключительно через проверенный Chromium DevTools порт запущенного профиля. Если профиль закрыт или DevTools недоступен, ActiveBrowser **никогда** не запускает голый `SunBrowser.exe` в обход AdsPower — вместо этого ссылка перенаправляется в предыдущий открытый обычный браузер или запасной браузер из настроек.
 
 ## Возможности
 
-- Открывает `http` и `https` ссылки в последнем активном поддерживаемом браузере.
-- Отслеживает активный браузер через события активного окна Windows, без постоянного опроса.
-- Работает как одноэкземплярное приложение в трее.
+- Открывает `http` и `https` ссылки по MRU-истории живых окон поддерживаемых браузеров.
+- Восстанавливает последний обычный браузер из `state.json` после перезагрузки или закрытия всех браузеров (иначе использует запасной браузер).
+- Отслеживает активный браузер через события `SetWinEventHook` и нативный Win32/NT API (без поллинга и задержек WMI).
+- Отфильтровывает служебные окна и попапы без заголовка, а также сохраняет развёрнутое состояние (Maximize) окна браузера при активации.
+- Приватность логов: по умолчанию в лог пишется только `scheme://host/...` (`LogFullUrls: false` в `config.json`).
+- Работает как одноэкземплярное приложение в трее с параллельным Named Pipe IPC, чтобы одновременные ссылки не терялись.
 - Позволяет скрыть иконку в трее и вернуть её позже через меню Пуск.
 - Поддерживает английский и русский интерфейс.
-- Имеет диагностику для браузеров, статуса Windows Default Apps и профилей AdsPower/SunBrowser.
-- Устанавливается для текущего пользователя без прав администратора.
-- Поддерживает обновление поверх существующей установки.
+- Имеет диагностику для браузеров, MRU-истории, статуса Windows Default Apps и профилей AdsPower/SunBrowser.
+- Устанавливается для текущего пользователя как один исполняемый файл без прав администратора, поддерживает чистое обновление и полное удаление (включая очистку реестра).
 
 ## Установка
 
 Скачайте и запустите:
 
 ```text
-ActiveBrowserSetup-0.1.0.exe
+ActiveBrowserSetup-0.2.0.exe
 ```
 
 Установщик самодостаточный для Windows x64. Предварительно установленный .NET Runtime не требуется.
@@ -167,6 +174,7 @@ ActiveBrowserSetup-0.1.0.exe
 Установщик:
 
 - устанавливает ActiveBrowser в `%LocalAppData%\ActiveBrowser`;
+- очищает устаревшие файлы при обновлении с прошлых версий;
 - регистрирует ActiveBrowser как вариант браузера в Windows;
 - включает автозапуск для текущего пользователя;
 - создаёт ярлыки в меню Пуск;
@@ -202,9 +210,9 @@ ActiveBrowserSetup-0.1.0.exe
 Диагностика показывает:
 
 - статус обработчика ссылок в Windows Default Apps;
-- режим работы;
+- режим работы, настройку `LogFullUrls` и последний обычный браузер;
 - статус трея, автозапуска и single-instance;
-- последний активный браузер;
+- последний активный браузер и MRU-историю;
 - найденные окна браузеров;
 - детали AdsPower/SunBrowser: ID профиля, user data directory, DevTools port, window class, command line и parent PID.
 
@@ -219,8 +227,8 @@ ActiveBrowserSetup-0.1.0.exe
 Сборка и тесты:
 
 ```powershell
-dotnet build
-dotnet test
+dotnet build -c Release
+dotnet test -c Release --no-build
 ```
 
 Сборка установщика:
@@ -232,18 +240,20 @@ dotnet test
 Установщик будет создан здесь:
 
 ```text
-dist\ActiveBrowserSetup-0.1.0.exe
+dist\ActiveBrowserSetup-0.2.0.exe
 ```
 
-По умолчанию скрипт создаёт самодостаточный установщик `win-x64`.
+По умолчанию скрипт создаёт однофайловый самодостаточный установщик `win-x64`.
 
 ## Полезные команды для разработки
 
 Из папки publish:
 
 ```powershell
+.\ActiveBrowser.exe --version
 .\ActiveBrowser.exe --diagnostics
 .\ActiveBrowser.exe --dry-run "https://example.com"
+.\ActiveBrowser.exe --unregister-default-browser
 .\ActiveBrowser.exe --quit
 ```
 

@@ -4,7 +4,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.1.0"
+  !define VERSION "0.2.0"
 !endif
 
 !ifndef PUBLISH_DIR
@@ -102,17 +102,14 @@ Section "Install"
     ExecWait '"$INSTDIR\${APP_EXE}" --quit'
     Sleep 800
 
-  DetailPrint "Installing files to $INSTDIR..."
-  Delete "$INSTDIR\ActiveBrowser.exe"
-  Delete "$INSTDIR\ActiveBrowser.dll"
-  Delete "$INSTDIR\ActiveBrowser.deps.json"
-  Delete "$INSTDIR\ActiveBrowser.runtimeconfig.json"
-  Delete "$INSTDIR\ActiveBrowser.pdb"
-  Delete "$INSTDIR\BrowserRouter.Core.dll"
-  Delete "$INSTDIR\BrowserRouter.Core.pdb"
-  Delete "$INSTDIR\System.Management.dll"
+  DetailPrint "Cleaning up previous files in $INSTDIR..."
+  Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\*.dll"
+  Delete "$INSTDIR\*.json"
+  Delete "$INSTDIR\*.pdb"
   RMDir /r "$INSTDIR\runtimes"
 
+  DetailPrint "Installing files to $INSTDIR..."
   File /r "${PUBLISH_DIR}\*.*"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -146,13 +143,13 @@ LangString WelcomeText ${LANG_ENGLISH} "ActiveBrowser is a lightweight Windows t
 LangString WelcomeText ${LANG_RUSSIAN} "ActiveBrowser — лёгкая программа в трее Windows, которая открывает внешние ссылки в последнем использованном браузере.$\r$\n$\r$\nПоддерживаются: Chrome, Edge, Firefox, Brave и AdsPower/SunBrowser.$\r$\n$\r$\nУстановщик поставит ActiveBrowser для текущего пользователя в фиксированную папку, включит автозапуск и зарегистрирует программу как вариант браузера. Windows всё равно попросит вручную выбрать ActiveBrowser для ссылок http и https."
 
 LangString ConfirmInstallText ${LANG_ENGLISH} "Ready to install ActiveBrowser.$\r$\n$\r$\nFixed install location:$\r$\n$INSTDIR$\r$\n$\r$\nThis setup will:$\r$\n- stop the currently running ActiveBrowser, if any;$\r$\n- install or update files in the location above;$\r$\n- enable startup with Windows for the current user;$\r$\n- register ActiveBrowser as a browser option;$\r$\n- keep your config and logs in %AppData%\ActiveBrowser.$\r$\n$\r$\nAfter installation, keep the Default Apps checkbox enabled, then choose ActiveBrowser for http and https in Windows settings."
-LangString ConfirmInstallText ${LANG_RUSSIAN} "ActiveBrowser готов к установке.$\r$\n$\r$\nФиксированная папка установки:$\r$\n$INSTDIR$\r$\n$\r$\nУстановщик выполнит:$\r$\n- остановит запущенный ActiveBrowser, если он открыт;$\r$\n- установит или обновит файлы в папке выше;$\r$\n- включит автозапуск для текущего пользователя;$\r$\n- зарегистрирует ActiveBrowser как вариант браузера;$\r$\n- сохранит настройки и логи в %AppData%\ActiveBrowser.$\r$\n$\r$\nПосле установки оставь галочку Default Apps включённой, затем выбери ActiveBrowser для http и https в настройках Windows."
+LangString ConfirmInstallText ${LANG_RUSSIAN} "ActiveBrowser готов к установке.$\r$\n$\r$\nФиксированная папка установки:$\r$\n$INSTDIR$\r$\n$\r$\nУстановщик выполнит:$\r$\n- остановит запущенный ActiveBrowser, если он открыт;$\r$\n- установит или обновит файлы в папке выше;$\r$\n- включит автозапуск для текущего пользователя;$\r$\n- зарегистрирует ActiveBrowser как вариант браузера;$\r$\n- сохранит ваши настройки и логи в %AppData%\ActiveBrowser.$\r$\n$\r$\nПосле установки оставьте галочку настроек приложений по умолчанию включённой, затем выберите ActiveBrowser для http и https в настройках Windows."
 
 LangString FinishTitle ${LANG_ENGLISH} "ActiveBrowser is installed"
 LangString FinishTitle ${LANG_RUSSIAN} "ActiveBrowser установлен"
 
 LangString FinishText ${LANG_ENGLISH} "One manual Windows step remains:$\r$\n$\r$\n1. Keep 'Open Windows Default Apps settings' checked and click Finish.$\r$\n2. In Windows settings, find ActiveBrowser.$\r$\n3. Assign ActiveBrowser to both http and https.$\r$\n$\r$\nAfter that, external links will be routed to the last active supported browser."
-LangString FinishText ${LANG_RUSSIAN} "Остался один ручной шаг в Windows:$\r$\n$\r$\n1. Оставь галочку 'Открыть настройки приложений по умолчанию' и нажми Finish.$\r$\n2. В настройках Windows найди ActiveBrowser.$\r$\n3. Назначь ActiveBrowser для http и https.$\r$\n$\r$\nПосле этого внешние ссылки будут открываться в последнем активном поддерживаемом браузере."
+LangString FinishText ${LANG_RUSSIAN} "Остался один ручной шаг в Windows:$\r$\n$\r$\n1. Оставьте галочку «Открыть настройки приложений по умолчанию» и нажмите Finish.$\r$\n2. В настройках Windows найдите ActiveBrowser.$\r$\n3. Назначьте ActiveBrowser для http и https.$\r$\n$\r$\nПосле этого внешние ссылки будут открываться в последнем активном поддерживаемом браузере."
 
 LangString FinishRunText ${LANG_ENGLISH} "Start ActiveBrowser now"
 LangString FinishRunText ${LANG_RUSSIAN} "Запустить ActiveBrowser сейчас"
@@ -163,11 +160,13 @@ LangString FinishDefaultAppsText ${LANG_RUSSIAN} "Открыть настрой�
 Section "Uninstall"
   SetShellVarContext current
 
-  IfFileExists "$INSTDIR\${APP_EXE}" 0 +3
+  IfFileExists "$INSTDIR\${APP_EXE}" 0 +4
     ExecWait '"$INSTDIR\${APP_EXE}" --quit'
     Sleep 800
+    ExecWait '"$INSTDIR\${APP_EXE}" --unregister-default-browser'
 
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_NAME}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "BrowserRouter"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
@@ -176,14 +175,10 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
   RMDir "$SMPROGRAMS\${APP_NAME}"
 
-  Delete "$INSTDIR\ActiveBrowser.exe"
-  Delete "$INSTDIR\ActiveBrowser.dll"
-  Delete "$INSTDIR\ActiveBrowser.deps.json"
-  Delete "$INSTDIR\ActiveBrowser.runtimeconfig.json"
-  Delete "$INSTDIR\ActiveBrowser.pdb"
-  Delete "$INSTDIR\BrowserRouter.Core.dll"
-  Delete "$INSTDIR\BrowserRouter.Core.pdb"
-  Delete "$INSTDIR\System.Management.dll"
+  Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\*.dll"
+  Delete "$INSTDIR\*.json"
+  Delete "$INSTDIR\*.pdb"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir /r "$INSTDIR\runtimes"
   RMDir "$INSTDIR"

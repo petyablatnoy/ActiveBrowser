@@ -5,7 +5,10 @@ namespace BrowserRouter.App.Tray;
 
 public sealed class RestoreTrayForm : Form
 {
-    public RestoreTrayForm(RouterConfig config, UiText uiText)
+    private readonly Label _description;
+    private readonly Button _restoreTray;
+
+    public RestoreTrayForm(RouterConfig config, UiText uiText, Action onRestoreTray)
     {
         Text = uiText["RestoreTitle"];
         StartPosition = FormStartPosition.CenterScreen;
@@ -26,24 +29,21 @@ public sealed class RestoreTrayForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
 
-        var description = new Label
+        _description = new Label
         {
             Dock = DockStyle.Fill,
             AutoSize = false,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Text = $"{uiText["RestoreIntro"]}{Environment.NewLine}{Environment.NewLine}" +
-                   (config.ShowTrayIcon ? uiText["RestoreTrayVisible"] : uiText["RestoreTrayHidden"])
+            TextAlign = ContentAlignment.MiddleLeft
         };
 
-        var restoreTray = new Button
+        _restoreTray = new Button
         {
             Text = uiText["RestoreTrayButton"],
-            Dock = DockStyle.Fill,
-            Enabled = !config.ShowTrayIcon
+            Dock = DockStyle.Fill
         };
-        restoreTray.Click += (_, _) =>
+        _restoreTray.Click += (_, _) =>
         {
-            DialogResult = DialogResult.Yes;
+            onRestoreTray();
             Close();
         };
 
@@ -55,9 +55,18 @@ public sealed class RestoreTrayForm : Form
         };
         close.Click += (_, _) => Close();
 
-        layout.Controls.Add(description, 0, 0);
-        layout.Controls.Add(restoreTray, 0, 1);
+        layout.Controls.Add(_description, 0, 0);
+        layout.Controls.Add(_restoreTray, 0, 1);
         layout.Controls.Add(close, 0, 2);
         Controls.Add(layout);
+
+        RefreshState(config, uiText);
+    }
+
+    public void RefreshState(RouterConfig config, UiText uiText)
+    {
+        _description.Text = $"{uiText["RestoreIntro"]}{Environment.NewLine}{Environment.NewLine}" +
+                            (config.ShowTrayIcon ? uiText["RestoreTrayVisible"] : uiText["RestoreTrayHidden"]);
+        _restoreTray.Enabled = !config.ShowTrayIcon;
     }
 }

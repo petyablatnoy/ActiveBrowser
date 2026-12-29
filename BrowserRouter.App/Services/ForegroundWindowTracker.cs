@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Routing;
 
@@ -10,12 +11,24 @@ public sealed class ForegroundWindowTracker : IDisposable
     private const uint EventSystemForeground = 0x0003;
     private const uint WineventOutOfContext = 0x0000;
 
-    private readonly IReadOnlyList<BrowserDefinition> _browsers;
     private readonly FileLogger _logger;
     private readonly Win32WindowService _windows;
     private readonly ProcessInspectionService _processes;
     private readonly WinEventDelegate _callback;
+    private readonly Channel<ForegroundEvent> _events = Channel.CreateBounded<ForegroundEvent>(
+        new BoundedChannelOptions(1)
+        {
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.DropOldest
+        });
+    private readonly CancellationTokenSource _stop = new();
+
+    private volatile IReadOnlyList<BrowserDefinition> _browsers;
     private nint _hook;
+    private Task? _worker;
+    private nint _lastLoggedHwnd;
+    private int _lastLoggedPid;
 
     public ForegroundWindowTracker(
         IReadOnlyList<BrowserDefinition> browsers,
@@ -32,8 +45,14 @@ public sealed class ForegroundWindowTracker : IDisposable
 
     public event EventHandler<ForegroundBrowserState>? BrowserActivated;
 
+    public void UpdateBrowsers(IReadOnlyList<BrowserDefinition> browsers)
+    {
+        _browsers = browsers;
+    }
+
     public void Start()
     {
+        _worker = Task.Run(ProcessEventsAsync);
         _hook = SetWinEventHook(
             EventSystemForeground,
             EventSystemForeground,
@@ -51,6 +70,10 @@ public sealed class ForegroundWindowTracker : IDisposable
             UnhookWinEvent(_hook);
             _hook = 0;
         }
+
+        _events.Writer.TryComplete();
+        _stop.Cancel();
+        _stop.Dispose();
     }
 
     private void HandleForegroundChanged(
@@ -62,32 +85,59 @@ public sealed class ForegroundWindowTracker : IDisposable
         uint eventThread,
         uint eventTime)
     {
-        if (hwnd == 0)
+        if (!_windows.IsTrackableBrowserWindow(hwnd))
         {
             return;
         }
 
+        var processId = (int)_windows.GetProcessId(hwnd);
+        if (processId <= 0)
+        {
+            return;
+        }
+
+        var title = _windows.GetTitle(hwnd);
+        var windowClass = _windows.GetClassName(hwnd);
+        _events.Writer.TryWrite(new ForegroundEvent(hwnd, processId, title, windowClass));
+    }
+
+    private async Task ProcessEventsAsync()
+    {
         try
         {
-            var processId = _windows.GetProcessId(hwnd);
-            using var process = Process.GetProcessById((int)processId);
+            await foreach (var item in _events.Reader.ReadAllAsync(_stop.Token))
+            {
+                InspectAndPublish(item);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal shutdown.
+        }
+    }
+
+    private void InspectAndPublish(ForegroundEvent item)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(item.ProcessId);
             var definition = BrowserCatalog.FindByProcessName(_browsers, process.ProcessName);
             if (definition is null)
             {
                 return;
             }
 
-            var details = _processes.Inspect(process.Id);
+            var details = _processes.Inspect(item.ProcessId);
             var commandLine = details.CommandLine;
             var state = new ForegroundBrowserState(
                 definition.Id,
                 definition.DisplayName,
                 process.ProcessName,
-                process.Id,
+                item.ProcessId,
                 details.ParentProcessId,
-                hwnd,
-                _windows.GetTitle(hwnd),
-                _windows.GetClassName(hwnd),
+                item.WindowHandle,
+                item.Title,
+                item.WindowClass,
                 details.ExecutablePath ?? TryGetProcessPath(process),
                 commandLine,
                 details.WorkingDirectory,
@@ -95,8 +145,18 @@ public sealed class ForegroundWindowTracker : IDisposable
                 definition.Id == BrowserId.AdsPower ? CommandLineFacts.GetAdsPowerProfileId(commandLine) : null,
                 DateTimeOffset.Now);
 
-            _logger.Info($"foreground browser: {state.DisplayName}, pid={state.ProcessId}, parentPid={state.ParentProcessId}, hwnd=0x{state.WindowHandle:X}, class=\"{state.WindowClass}\", title=\"{state.WindowTitle}\", userDataDir=\"{state.UserDataDirectory}\", adspowerProfileId=\"{state.AdsPowerProfileId}\", commandLine=\"{state.CommandLine}\"");
+            if (item.WindowHandle != _lastLoggedHwnd || item.ProcessId != _lastLoggedPid)
+            {
+                _lastLoggedHwnd = item.WindowHandle;
+                _lastLoggedPid = item.ProcessId;
+                _logger.Info($"foreground browser: {state.DisplayName}, pid={state.ProcessId}, parentPid={state.ParentProcessId}, hwnd=0x{state.WindowHandle:X}, class=\"{state.WindowClass}\", userDataDir=\"{state.UserDataDirectory}\", adspowerProfileId=\"{state.AdsPowerProfileId}\"");
+            }
+
             BrowserActivated?.Invoke(this, state);
+        }
+        catch (ArgumentException)
+        {
+            // Process exited before inspection completed.
         }
         catch (Exception exception)
         {
@@ -115,6 +175,8 @@ public sealed class ForegroundWindowTracker : IDisposable
             return null;
         }
     }
+
+    private readonly record struct ForegroundEvent(nint WindowHandle, int ProcessId, string Title, string WindowClass);
 
     private delegate void WinEventDelegate(
         nint hWinEventHook,
@@ -137,5 +199,4 @@ public sealed class ForegroundWindowTracker : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool UnhookWinEvent(nint hWinEventHook);
-
 }

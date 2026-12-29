@@ -1,5 +1,5 @@
-using BrowserRouter.App.Services;
 using BrowserRouter.App.Localization;
+using BrowserRouter.App.Services;
 using BrowserRouter.Core.Browsers;
 using BrowserRouter.Core.Config;
 using BrowserRouter.Core.Routing;
@@ -9,18 +9,19 @@ namespace BrowserRouter.App.Tray;
 public sealed class DiagnosticsForm : Form
 {
     public DiagnosticsForm(
-        ForegroundBrowserState? lastBrowser,
+        BrowserHistory history,
         IReadOnlyList<BrowserDefinition> availableBrowsers,
         DefaultAppsStatus defaultAppsStatus,
         IReadOnlyList<DetectedBrowserWindow> detectedWindows,
         RouterConfig config,
+        bool autostartEnabled,
         UiText uiText,
         bool isSingleInstance)
     {
         Text = uiText["DiagnosticsTitle"];
         StartPosition = FormStartPosition.CenterScreen;
-        Width = 640;
-        Height = 420;
+        Width = 680;
+        Height = 460;
 
         var text = new TextBox
         {
@@ -29,20 +30,22 @@ public sealed class DiagnosticsForm : Form
             ReadOnly = true,
             ScrollBars = ScrollBars.Both,
             WordWrap = false,
-            Text = BuildDiagnostics(lastBrowser, availableBrowsers, defaultAppsStatus, detectedWindows, config, isSingleInstance)
+            Text = BuildDiagnostics(history, availableBrowsers, defaultAppsStatus, detectedWindows, config, autostartEnabled, isSingleInstance)
         };
 
         Controls.Add(text);
     }
 
     private static string BuildDiagnostics(
-        ForegroundBrowserState? lastBrowser,
+        BrowserHistory history,
         IReadOnlyList<BrowserDefinition> availableBrowsers,
         DefaultAppsStatus defaultAppsStatus,
         IReadOnlyList<DetectedBrowserWindow> detectedWindows,
         RouterConfig config,
+        bool autostartEnabled,
         bool isSingleInstance)
     {
+        var lastBrowser = history.Latest;
         var lines = new List<string>
         {
             $"Generated: {DateTimeOffset.Now:O}",
@@ -55,10 +58,12 @@ public sealed class DiagnosticsForm : Form
             $"HttpsUsesActiveBrowser={defaultAppsStatus.HttpsUsesActiveBrowser}",
             "",
             "Runtime mode:",
-            "Mode=LastActiveBrowser",
+            "Mode=LastActiveBrowserMRU",
             $"TrayIconVisible={config.ShowTrayIcon}",
-            $"Autostart={config.StartWithWindows}",
+            $"Autostart={autostartEnabled}",
+            $"LogFullUrls={config.LogFullUrls}",
             $"SingleInstance={isSingleInstance}",
+            $"LastDirectBrowser={history.LastDirectBrowser?.DisplayName ?? "none"}",
             "",
             "Last foreground browser:"
         };
@@ -77,13 +82,27 @@ public sealed class DiagnosticsForm : Form
             lines.Add($"windowClass={lastBrowser.WindowClass}");
             lines.Add($"title={lastBrowser.WindowTitle}");
             lines.Add($"path={lastBrowser.ExecutablePath}");
-            lines.Add($"workingDirectory={lastBrowser.WorkingDirectory ?? "unavailable"}");
             lines.Add($"userDataDir={lastBrowser.UserDataDirectory ?? "none"}");
             lines.Add($"devToolsPort={ChromiumDevToolsUrlOpener.ReadDevToolsPort(lastBrowser.UserDataDirectory)?.ToString() ?? "none"}");
             lines.Add($"devToolsBrowserPath={ChromiumDevToolsUrlOpener.ReadDevToolsBrowserPath(lastBrowser.UserDataDirectory) ?? "none"}");
             lines.Add($"adsPowerProfileId={lastBrowser.AdsPowerProfileId ?? "none"}");
             lines.Add($"commandLine={lastBrowser.CommandLine ?? "unavailable"}");
             lines.Add($"lastSeenAt={lastBrowser.LastSeenAt:O}");
+        }
+
+        lines.Add("");
+        lines.Add("Recent browser history (MRU):");
+        if (history.Entries.Count == 0)
+        {
+            lines.Add("none");
+        }
+        else
+        {
+            for (var i = 0; i < history.Entries.Count; i++)
+            {
+                var entry = history.Entries[i];
+                lines.Add($"  {i + 1}. {entry.DisplayName} pid={entry.ProcessId} hwnd=0x{entry.WindowHandle:X} profile=\"{entry.AdsPowerProfileId ?? ""}\" seen={entry.LastSeenAt:HH:mm:ss}");
+            }
         }
 
         lines.Add("");

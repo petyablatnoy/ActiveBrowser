@@ -1,6 +1,6 @@
 param(
     [string]$Configuration = "Release",
-    [string]$Version = "0.1.0",
+    [string]$Version = "0.2.0",
     [string]$Runtime = "win-x64"
 )
 
@@ -21,7 +21,7 @@ function Invoke-Checked {
     param(
         [Parameter(Mandatory = $true)]
         [string]$FilePath,
-        [Parameter(ValueFromRemainingArguments = $true)]
+        [Parameter(Mandatory = $true)]
         [string[]]$Arguments
     )
 
@@ -49,12 +49,18 @@ Invoke-Checked dotnet `
         $Runtime,
         "--self-contained",
         "true",
-        "-p:PublishSingleFile=false",
+        "-p:Version=$Version",
+        "-p:PublishSingleFile=true",
+        "-p:IncludeNativeLibrariesForSelfExtract=true",
+        "-p:EnableCompressionInSingleFile=true",
+        "-p:DebugType=none",
+        "-p:DebugSymbols=false",
         "-o",
         $publishDir
     )
 
-$makeNsis = (Get-Command makensis.exe -ErrorAction SilentlyContinue)?.Source
+$makeNsisCmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+$makeNsis = if ($makeNsisCmd) { $makeNsisCmd.Source } else { $null }
 if (-not $makeNsis) {
     $candidates = @(
         "${env:ProgramFiles}\NSIS\makensis.exe",

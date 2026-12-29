@@ -13,6 +13,8 @@ static class Program
     [STAThread]
     static async Task Main(string[] args)
     {
+        var executablePath = Environment.ProcessPath ?? Application.ExecutablePath;
+
         if (args.Any(arg => string.Equals(arg, "--quit", StringComparison.OrdinalIgnoreCase)))
         {
             await SingleInstanceManager.SendAsync(
@@ -24,13 +26,19 @@ static class Program
 
         if (args.Any(arg => string.Equals(arg, "--version", StringComparison.OrdinalIgnoreCase)))
         {
-            ConsoleReporter.WriteLine($"ActiveBrowser {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0"}");
+            ConsoleReporter.WriteLine($"ActiveBrowser {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.2.0"}");
             return;
         }
 
         if (args.Any(arg => string.Equals(arg, "--register-default-browser", StringComparison.OrdinalIgnoreCase)))
         {
-            new DefaultBrowserRegistrar().RegisterCurrentUser(Environment.ProcessPath ?? Application.ExecutablePath);
+            new DefaultBrowserRegistrar().RegisterCurrentUser(executablePath);
+            return;
+        }
+
+        if (args.Any(arg => string.Equals(arg, "--unregister-default-browser", StringComparison.OrdinalIgnoreCase)))
+        {
+            new DefaultBrowserRegistrar().UnregisterCurrentUser();
             return;
         }
 
@@ -94,13 +102,23 @@ static class Program
         var processes = new ProcessInspectionService();
         var windows = new Win32WindowService();
         var detected = new BrowserWindowDetector(windows, processes).Detect(browsers);
-        var last = new ForegroundStateRepository(AppPaths.StatePath).Load();
-        var decision = new RouteDecisionService().Decide(config, last, browsers);
+        var snapshot = new ForegroundStateRepository(AppPaths.StatePath).LoadSnapshot();
+        var history = new BrowserHistory(snapshot?.LastBrowser, snapshot?.LastDirectBrowser);
+        var candidates = new RouteDecisionService().DecideCandidates(
+            config,
+            history.Entries,
+            history.LastDirectBrowser,
+            browsers,
+            entry => windows.IsWindowAliveForProcess(entry.WindowHandle, entry.ProcessId));
 
-        ConsoleReporter.WriteLine($"Would route to: {decision.DisplayName}");
-        ConsoleReporter.WriteLine($"Executable: {decision.ExecutablePath ?? "not found"}");
-        ConsoleReporter.WriteLine($"Reason: {decision.Reason}");
-        ConsoleReporter.WriteLine($"Arguments: {string.Join(" ", decision.ExtraArguments.Append(url!))}");
+        ConsoleReporter.WriteLine($"URL (logged form): {UrlSanitizer.FormatForLog(url, config.LogFullUrls)}");
+        ConsoleReporter.WriteLine("Candidate route chain:");
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            var candidate = candidates[i];
+            ConsoleReporter.WriteLine($"  {i + 1}. {candidate.DisplayName} (reason={candidate.Reason}, devTools={candidate.RequiresDevTools}, fallback={candidate.UsedFallback}, exe={candidate.ExecutablePath ?? "not found"})");
+        }
+
         ConsoleReporter.WriteLine("");
         ConsoleReporter.WriteLine("Currently detected browser windows:");
         foreach (var window in detected)

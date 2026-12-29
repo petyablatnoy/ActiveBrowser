@@ -1,5 +1,5 @@
-using BrowserRouter.Core.Runtime;
 using BrowserRouter.App.Runtime;
+using BrowserRouter.Core.Runtime;
 using System.Diagnostics;
 
 namespace BrowserRouter.App.Services;
@@ -8,20 +8,34 @@ public static class UserInstaller
 {
     public static void InstallCurrentBuild()
     {
-        var source = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        var currentExe = Environment.ProcessPath ?? Application.ExecutablePath;
+        var source = Path.GetDirectoryName(currentExe) ?? AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         var target = AppPaths.InstallDirectory;
         Directory.CreateDirectory(target);
         StopInstalledInstance();
         StopInstalledProcesses();
 
+        var executableName = Path.GetFileName(currentExe);
+        if (string.IsNullOrWhiteSpace(executableName))
+        {
+            executableName = "ActiveBrowser.exe";
+        }
+
+        var exePath = Path.Combine(target, executableName);
         if (!string.Equals(Path.GetFullPath(source), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
         {
             ClearInstallDirectory(target);
-            CopyDirectory(source, target);
+            var isSingleFile = !File.Exists(Path.Combine(source, "ActiveBrowser.dll"));
+            if (isSingleFile)
+            {
+                File.Copy(currentExe, exePath, overwrite: true);
+            }
+            else
+            {
+                CopyDirectory(source, target);
+            }
         }
 
-        var executableName = Path.GetFileName(Environment.ProcessPath) ?? "ActiveBrowser.exe";
-        var exePath = Path.Combine(target, executableName);
         new AutostartService().SetEnabled(true, exePath);
         new DefaultBrowserRegistrar().RegisterCurrentUser(exePath);
         new DefaultBrowserRegistrar().OpenDefaultAppsSettings();

@@ -21,21 +21,32 @@ public sealed class SingleInstanceManager : IDisposable
 
     public Task SendAsync(SingleInstanceMessage message)
     {
-        return SendAsync(PipeName, message, 1000);
+        return SendAsync(PipeName, message, 1500);
     }
 
     public static async Task SendAsync(string pipeName, SingleInstanceMessage message, int timeoutMs)
     {
-        try
+        const int maxAttempts = 3;
+        var perAttemptTimeout = Math.Max(200, timeoutMs / maxAttempts);
+
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
-            await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(timeoutMs);
-            await using var writer = new StreamWriter(pipe) { AutoFlush = true };
-            await writer.WriteLineAsync(JsonSerializer.Serialize(message));
-        }
-        catch
-        {
-            // The active instance may still be starting. URL launches should fail silently here.
+            try
+            {
+                await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+                await pipe.ConnectAsync(perAttemptTimeout);
+                await using var writer = new StreamWriter(pipe) { AutoFlush = true };
+                await writer.WriteLineAsync(JsonSerializer.Serialize(message));
+                return;
+            }
+            catch when (attempt + 1 < maxAttempts)
+            {
+                await Task.Delay(75 * (attempt + 1));
+            }
+            catch
+            {
+                return;
+            }
         }
     }
 

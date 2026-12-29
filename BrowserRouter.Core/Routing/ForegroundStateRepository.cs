@@ -4,6 +4,10 @@ using BrowserRouter.Core.Browsers;
 
 namespace BrowserRouter.Core.Routing;
 
+public sealed record PersistedBrowserSnapshot(
+    ForegroundBrowserState? LastBrowser,
+    ForegroundBrowserState? LastDirectBrowser);
+
 public sealed class ForegroundStateRepository
 {
     private readonly string _path;
@@ -20,16 +24,37 @@ public sealed class ForegroundStateRepository
 
     public ForegroundBrowserState? Load()
     {
+        return LoadSnapshot()?.LastBrowser;
+    }
+
+    public PersistedBrowserSnapshot? LoadSnapshot()
+    {
         if (!File.Exists(_path))
         {
             return null;
         }
 
-        var state = JsonSerializer.Deserialize<PersistedForegroundBrowserState>(File.ReadAllText(_path), _options);
-        return state?.ToState();
+        try
+        {
+            var raw = JsonSerializer.Deserialize<PersistedForegroundBrowserState>(File.ReadAllText(_path), _options);
+            if (raw is null)
+            {
+                return null;
+            }
+
+            var last = raw.ToState();
+            var lastDirect = raw.LastDirectBrowser?.ToState()
+                ?? (last.BrowserId != BrowserId.AdsPower ? last : null);
+
+            return new PersistedBrowserSnapshot(last, lastDirect);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
-    public void Save(ForegroundBrowserState state)
+    public void Save(ForegroundBrowserState state, ForegroundBrowserState? lastDirectBrowser = null)
     {
         var directory = Path.GetDirectoryName(_path);
         if (!string.IsNullOrWhiteSpace(directory))
@@ -37,7 +62,12 @@ public sealed class ForegroundStateRepository
             Directory.CreateDirectory(directory);
         }
 
-        File.WriteAllText(_path, JsonSerializer.Serialize(PersistedForegroundBrowserState.FromState(state), _options));
+        var direct = lastDirectBrowser ?? (state.BrowserId != BrowserId.AdsPower ? state : null);
+        var payload = PersistedForegroundBrowserState.FromState(state, direct);
+        var tempPath = $"{_path}.{Guid.NewGuid():N}.tmp";
+
+        File.WriteAllText(tempPath, JsonSerializer.Serialize(payload, _options));
+        File.Move(tempPath, _path, overwrite: true);
     }
 
     private sealed class PersistedForegroundBrowserState
@@ -56,8 +86,11 @@ public sealed class ForegroundStateRepository
         public string? UserDataDirectory { get; set; }
         public string? AdsPowerProfileId { get; set; }
         public DateTimeOffset LastSeenAt { get; set; }
+        public PersistedForegroundBrowserState? LastDirectBrowser { get; set; }
 
-        public static PersistedForegroundBrowserState FromState(ForegroundBrowserState state)
+        public static PersistedForegroundBrowserState FromState(
+            ForegroundBrowserState state,
+            ForegroundBrowserState? lastDirectBrowser = null)
         {
             return new PersistedForegroundBrowserState
             {
@@ -74,7 +107,10 @@ public sealed class ForegroundStateRepository
                 WorkingDirectory = state.WorkingDirectory,
                 UserDataDirectory = state.UserDataDirectory,
                 AdsPowerProfileId = state.AdsPowerProfileId,
-                LastSeenAt = state.LastSeenAt
+                LastSeenAt = state.LastSeenAt,
+                LastDirectBrowser = lastDirectBrowser is not null
+                    ? FromState(lastDirectBrowser)
+                    : null
             };
         }
 
